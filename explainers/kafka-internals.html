@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kafka Internals Explained</title>
+<meta name="claude:search" content="A nine-minute animated 3D film that teaches Apache Kafka internals and Confluent: partitions and offsets, key hashing and ordering, batching and log segments, leader and follower replication with ISR and high watermark, acks, broker failure and leader election, the KRaft controller quorum, consumer groups and rebalancing, how duplicates arise and how idempotent producers and transactions prevent them, multi-region replication with MirrorMaker 2, what Confluent adds, Schema Registry and its wire format, and poison messages with retries and dead letter topics. A live cluster-state panel and broker log run alongside, with chapters, a scrubber and drag-to-rotate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE teaching film, calm and exact, for an engineer who will explain it to others
+   IDEA an animated lecture on a dark screen, with the cluster's own state table and broker log beside it
+   PICTURE a 3D cluster: producer, three brokers holding partition logs, KRaft controllers, consumers, a second region
+   COLOUR pale pink page, near-black stage; record colours by key (cyan, amber, green), claret for duplicates and failures
+   TYPE Libre Franklin 800 + Libre Franklin
+   LAYOUT laptop: stage 64% with captions and timeline, state panel right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e4);--soft:light-dark(#5b4f4a,#b9aaa3);--card:light-dark(#fff6f2,#2a201c);--line:light-dark(#e9c3b8,#47362f);--teal:#0d7680;--claret:light-dark(#990f3d,#e0457b);--stage:#14100e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;padding-bottom:0}
+.top h1{font-size:clamp(32px,4.6vw,48px)}
+.top p{margin:0;color:var(--soft);max-width:50ch}
+.main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;height:clamp(420px,56vw,620px);border-radius:14px 14px 0 0;background:var(--stage);overflow:hidden;touch-action:none;cursor:grab;color:#f3e9e4}
+.fig:active{cursor:grabbing}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;font-size:13px;font-weight:600;white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(20,16,14,.74);color:#f3e9e4}
+.lab.big{font-size:15px;font-weight:800}
+.lab.n{background:none;padding:0;color:#a89a93;font-size:13px}
+.lab.r{background:#b0124a;color:#fff}
+.lab.g{background:#16734a;color:#fff}
+.lab.k{color:#7fe0e6;border:1px solid #0d7680;font-family:ui-monospace,Consolas,monospace}
+.cap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(94%,800px);text-align:center;font-size:clamp(15px,1.8vw,19px);font-weight:600;line-height:1.38;padding:10px 16px;border-radius:10px;background:rgba(20,16,14,.86);pointer-events:none}
+.cap.fresh{animation:cin .6s ease}
+@keyframes cin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.chip{position:absolute;left:14px;top:12px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--teal);color:#fff;pointer-events:none}
+.hint{position:absolute;right:14px;top:14px;font-size:13px;color:#a89a93;pointer-events:none}
+.bar{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:12px 14px;display:grid;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#play{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:96px}
+#scrub{flex:1 1 200px;accent-color:#b0124a;height:44px}
+#time{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;color:var(--soft)}
+.chap{display:flex;gap:6px;flex-wrap:wrap}
+.chap button{min-height:34px;padding:0 10px;font-size:13px;border-radius:99px}
+.chap button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+</style>
+<header class="band top">
+  <h1>How Kafka works inside</h1>
+  <p>A 9-minute animated lecture in 15 chapters, including Confluent, Schema Registry and poison messages. Pause anywhere; the cluster state on the right always matches the scene.</p>
+</header>
+<section class="band main">
+  <div>
+    <div class="fig" id="fig"><span class="chip" id="chip">Overview</span><span class="hint">Drag to look around</span><div class="cap" id="cap"></div></div>
+    <div class="bar">
+      <div class="row"><button id="play">Pause</button><button id="restart">Restart</button><input id="scrub" type="range" min="0" max="532" step="0.1" value="0" aria-label="Timeline"><span id="time">0:00 / 8:52</span><button id="speed" aria-label="Playback speed">1×</button></div>
+      <div class="chap" id="chap"></div>
+    </div>
+  </div>
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px}
+.panel h2{font-size:24px}
+.cfg{font:13px/1.5 ui-monospace,Consolas,monospace;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--teal) 12%,transparent);border-left:4px solid var(--teal);overflow-wrap:anywhere}
+.panel h3{font-size:15px;margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.bad{color:var(--claret);font-weight:600}
+td.chg{color:var(--teal);font-weight:600}
+.log{margin:0;height:210px;overflow:auto;font:13px/1.55 ui-monospace,Consolas,monospace;background:#14100e;color:#d9cfc9;border-radius:10px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.log .r{color:#f07ea5}.log .k{color:#7fe0e6}.log .d{color:#8f817a}
+</style>
+  <aside class="panel">
+    <h2>Cluster state</h2>
+    <div class="cfg" id="cfg"></div>
+    <h3>Topic orders</h3>
+    <table><thead><tr><th>Partition</th><th>Leader</th><th>ISR</th><th class="n">LEO</th><th class="n">HW</th></tr></thead><tbody id="pt"></tbody></table>
+    <div id="gw" hidden><h3>Consumer group billing</h3><table><thead><tr><th>Consumer</th><th>Partitions</th></tr></thead><tbody id="gt"></tbody></table></div>
+    <pre class="log" id="log" aria-live="polite"></pre>
+  </aside>
+</section>
+<style>
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:18px 28px}
+.key h3{font-size:19px;margin-bottom:4px}.key p{margin:0;color:var(--soft);font-size:15px}
+</style>
+<section class="band">
+  <div class="key">
+    <div><h3>Ordering</h3><p>Guaranteed per partition only. Same key, same partition, same order.</p></div>
+    <div><h3>Durability</h3><p>Replication factor 3, acks=all, min.insync.replicas=2. Consumers read only up to the high watermark.</p></div>
+    <div><h3>Duplicates</h3><p>Idempotent producer stops retry duplicates. Consumers are at-least-once: make them idempotent, or use transactions for Kafka-to-Kafka work.</p></div>
+    <div><h3>Multi-region</h3><p>MirrorMaker 2 copies asynchronously, renames topics with a region prefix and translates consumer offsets with checkpoints.</p></div>
+    <div><h3>Confluent</h3><p>Same Kafka engine and client API, plus managed operations, Schema Registry, connectors, Flink, Cluster Linking, tiered storage and RBAC.</p></div>
+    <div><h3>Schema Registry</h3><p>Records carry a 5-byte header: magic byte and schema ID. Compatibility checks (BACKWARD by default) block breaking changes.</p></div>
+    <div><h3>Poison messages</h3><p>Never retry forever. Permanent errors go to a dead letter topic; transient ones use retry topics with backoff. Alert, fix, replay.</p></div>
+  </div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const END=532;
+const CAPS=[[0,"Apache Kafka is a distributed commit log: producers append events, brokers store them durably, consumers read them at their own pace."],[10,"We'll follow one topic, orders, through a cluster of 3 brokers and see what really happens inside."],[20,"A topic is split into partitions. Each partition is an append-only log that lives on a broker."],[27,"Each new record goes to the end of the log and gets the next offset: 0, 1, 2… Records are never changed in place."],[36,"Offsets are per partition. Order is guaranteed inside one partition, not across the whole topic."],[45,"Which partition? The producer hashes the record key (murmur2) modulo the number of partitions."],[53,"Same key, same partition, every time. So all events for customer A stay in order."],[62,"No key? Records are spread across partitions in sticky batches, with no per-key ordering."],[70,"Producers don't send records one by one. They collect per-partition batches, compress them, and send one request."],[78,"On disk, a partition is a folder of segment files: .log holds the data; .index and .timeindex find offsets and timestamps fast."],[84,"Old segments are deleted after the retention period. Compacted topics instead keep only the latest value per key."],[90,"Partitions are replicated. Each has one leader and followers on other brokers. Replication factor here is 3."],[98,"Producers and consumers talk only to the leader. Followers keep fetching new records from it."],[104,"A new record lands on the leader first. Its log end offset (LEO) moves, but consumers can't see the record yet."],[110,"When every in-sync replica (ISR) has it, the high watermark (HW) advances. Consumers only read up to the HW."],[118,"A follower that falls too far behind is dropped from the ISR until it catches up again."],[125,"The producer chooses how much safety to wait for, with the acks setting."],[128,"acks=1: the leader acks as soon as it writes. Fast, but if the leader dies before followers copy the record, it's lost."],[136,"acks=all: the leader waits for every in-sync replica. With min.insync.replicas=2, a write needs at least 2 copies or it fails."],[144,"acks=all, min.insync.replicas=2 and replication factor 3 is the standard production setting."],[150,"Now Broker 2 crashes. It was the leader of partition P1."],[154,"The controller notices missed heartbeats, removes Broker 2 from every ISR and picks a new leader from the ISR."],[158,"Broker 3 becomes leader of P1. Clients refresh metadata and carry on. Nothing acknowledged with acks=all is lost."],[166,"Broker 2 comes back, truncates anything above the high watermark, catches up from the new leader and rejoins the ISR."],[178,"Who makes these decisions? The KRaft controller quorum. Since Kafka 4.0, ZooKeeper is gone."],[184,"Cluster metadata is itself a replicated log, __cluster_metadata, agreed by Raft among the controllers. Brokers follow it."],[198,"Consumers read in groups. Each partition is assigned to exactly one consumer in the group."],[205,"Consumers pull records with poll(), process them, then commit the offset of the next record to read."],[212,"Committed offsets live in an internal topic, __consumer_offsets. That's how a consumer knows where to resume."],[220,"A third consumer joins. With the new protocol (KIP-848), only the moved partition pauses; the others keep working."],[230,"A consumer dies. After its session times out, its partitions move to the survivors."],[240,"Where do duplicates come from? Start with the producer."],[244,"The record is written, but the ack is lost on the network. The producer can't tell, so it retries."],[250,"The retry is written again: a duplicate at offset 8."],[256,"The fix is the idempotent producer, on by default since Kafka 3.0. Each producer has an ID and numbers its batches."],[264,"Same story: the ack is lost, and the producer retries with the same sequence number."],[270,"The broker already stored sequence 12 from this producer, so it acks without appending. No duplicate."],[280,"Consumers can create duplicates too. This one charges cards for each order."],[286,"It processes the records, then crashes before committing its offset."],[293,"On restart it resumes from the last committed offset and processes the same orders again. Customers are charged twice."],[302,"Kafka's default is at-least-once delivery. Make consumers idempotent: dedupe on a business key, or upsert."],[310,"For Kafka-to-Kafka pipelines, transactions give exactly-once: output records and offset commits succeed or fail together."],[318,"A commit marker is written. Consumers with isolation.level=read_committed only see committed transactions."],[325,"Now two regions. Each has its own cluster, linked by MirrorMaker 2, which runs on Kafka Connect."],[332,"MM2 consumes from us-east and produces to eu-west. The copy is named us-east.orders: same partitions, same order in each."],[340,"Replication between regions is asynchronous, so eu-west is always slightly behind."],[345,"Offsets differ between clusters, so MM2 writes checkpoints that translate each group's committed offsets."],[352,"Active-active: each region has local producers. Remote topics carry the source prefix, so records never loop back."],[364,"Disaster: us-east goes down."],[368,"eu-west consumers start from translated offsets. The last unreplicated records may be lost and some re-read, so design for it."],[376,"Alternatives: a stretch cluster over 3 close regions replicates synchronously; Confluent Cluster Linking mirrors with identical offsets."],[386,"You run Confluent. What is it? A company founded by Kafka's original creators. Underneath runs the same Apache Kafka you just saw."],[393,"Confluent Platform is the self-managed distribution; Confluent Cloud is the fully managed service, on Confluent's cloud-native Kora engine."],[399,"Around the core it adds Schema Registry and governance, many pre-built connectors, and Flink or ksqlDB for stream processing."],[406,"Plus Cluster Linking (mirroring that keeps offsets), tiered storage, RBAC, audit logs, and Control Center or the Cloud console."],[413,"Your producer and consumer code uses the same Kafka client API. What changes is operations, security, governance and the extra services."],[419,"Since March 2026 Confluent is part of IBM. Current Confluent Platform runs on Kafka 4 with KRaft, so everything earlier still applies."],[425,"Schema Registry keeps producers and consumers agreeing on the shape of the data."],[428,"On first send, the producer's serializer registers the schema (Order v1) under subject orders-value and gets back an ID: 21."],[433,"Each record carries only that ID, not the schema: magic byte 0, a 4-byte schema ID, then the Avro, Protobuf or JSON Schema payload."],[439,"The consumer reads the ID, fetches schema 21 once, caches it, and deserializes later records locally."],[446,"Schema v2 adds a currency field with a default. The registry checks compatibility (default BACKWARD) and accepts it as ID 22."],[452,"A breaking change, like removing a required field or changing a type, is rejected. The producer fails at deploy time, not consumers at 2 a.m."],[459,"BACKWARD means consumers on the new schema can read old data, so upgrade consumers first. Use FORWARD or FULL when producers must go first."],[470,"A poison message is a record a consumer can never process. Here a legacy service writes plain JSON into the Avro topic."],[476,"The consumer can't deserialize offset 11: Unknown magic byte. Without handling, it retries the same record forever."],[483,"The whole partition is stuck. Good records pile up behind it and consumer lag keeps growing."],[489,"The fix: catch the error, retry a few times with backoff, then publish the record to a dead letter topic (DLT) and move on."],[495,"The DLT copy keeps the original bytes plus headers with the exception, topic, partition and offset. The consumer commits past it and catches up."],[502,"Treat error types differently. Deserialization and validation errors are permanent: straight to the DLT, no retries."],[508,"Transient errors, like a database timeout, deserve retries, ideally on separate retry topics with growing delays so the main partition keeps flowing."],[514,"Alert on every DLT message. After fixing the cause, replay DLT records back into the main topic."],[522,"That's Kafka from the inside: partitioned, replicated logs, consumer groups, safe retries, schemas, and a plan for bad data."]];
+const CHAP=[[0,"Overview"],[20,"Partitions & offsets"],[45,"Keys & ordering"],[70,"Batching & storage"],[90,"Replication"],[125,"acks"],[150,"Broker failure"],[178,"KRaft"],[198,"Consumer groups"],[240,"Producer duplicates"],[280,"Consumer duplicates & EOS"],[325,"Multi-region"],[386,"Confluent"],[425,"Schema Registry"],[470,"Poison messages"]];
+const CFG=[[0,"topic=orders · partitions=3 · replication.factor=3"],[45,"partitioner: murmur2(key) % 3"],[70,"batch.size=16384 · linger.ms=5 · compression.type=lz4"],[78,"segment.bytes=1GB · retention.ms=604800000 (7 days)"],[90,"replication.factor=3 · replica.lag.time.max.ms=30000"],[125,"acks=1"],[136,"acks=all · min.insync.replicas=2"],[150,"unclean.leader.election.enable=false"],[178,"process.roles=controller · 3 controller voters"],[198,"group.id=billing · group.protocol=consumer"],[240,"enable.idempotence=false · retries=MAX"],[256,"enable.idempotence=true (default since 3.0)"],[280,"enable.auto.commit=false · commit after processing"],[310,"transactional.id=billing-1 · isolation.level=read_committed"],[325,"MirrorMaker 2 · DefaultReplicationPolicy · emit.checkpoints.enabled=true"],[386,"Confluent Platform (self-managed) · Confluent Cloud (managed)"],[425,"value.serializer=KafkaAvroSerializer · schema.registry.url=…"],[446,"subject orders-value · compatibility=BACKWARD (default)"],[470,"value.deserializer=KafkaAvroDeserializer"],[489,"ErrorHandlingDeserializer · DefaultErrorHandler(backoff, 3 tries) · DeadLetterPublishingRecoverer"],[506,"@RetryableTopic: orders-retry-0 (5 s) · orders-retry-1 (30 s) · DLT"]];
+const LOG=[[1,"$ kafka-topics --create --topic orders --partitions 3 --replication-factor 3","d"],[24,"send(key=A) → P0 @ offset 0"],[26,"send(key=B) → P1 @ offset 0"],[28,"send(key=C) → P2 @ offset 0"],[34,"P0 now holds offsets 0–2","d"],[48,"[partitioner] murmur2(key) % 3 → partition","k"],[51,"send(key=A) → P0 @ offset 3 (same key, same partition)"],[71,"[producer] accumulating batch for P1…","k"],[76,"[producer] 1 request, lz4 → P1 @ offsets 4–6","k"],[80,"[log] orders-0/00000000000000000000.log .index .timeindex","d"],[86,"[log] deleted segment 00000000000000000000 (retention)","d"],[106,"[broker 1] append P0 @5 · LEO=6 · HW=5"],[112,"[broker 1] followers 2,3 fetched @5 → HW=6","k"],[129,"acks=1 → ack right after leader write","r"],[138,"acks=all → waiting for ISR {3,1,2}","k"],[143,"ack: record on 3 brokers","k"],[152,"[controller] broker 2 missed heartbeats · fenced","r"],[154,"[controller] ISR shrink: P0,P1,P2 → {1,3}","r"],[156,"[controller] P1 leader → broker 3 (leader epoch 1)","k"],[160,"send(key=B) → P1 @7 on broker 3 (ISR {3,1}, min.insync=2 ✓)"],[168,"[broker 2] restarted · truncate to HW · fetch from broker 3","d"],[174,"[controller] ISR expand: → {1,2,3}","k"],[181,"[kraft] __cluster_metadata += PartitionChangeRecord(P1, leader=3)","k"],[185,"[kraft] committed by 2/3 voters · brokers fetch new metadata","k"],[201,"[group billing] C1 → P0 · C2 → P1, P2"],[205,"[C1] poll() → 3 records from P0"],[214,"[C1] commitSync → __consumer_offsets billing/orders-0 = 3","k"],[220,"[group] C3 joined · revoke P2 from C2 only"],[224,"[group] C3 → P2","k"],[230,"[group] C2 session timeout · removed","r"],[235,"[group] P1 → C3","k"],[244,"send(key=A) → P0 @7 ✓"],[246,"ack lost (request timeout)","r"],[250,"retry → P0 @8 ⚠ duplicate","r"],[258,"InitProducerId → PID=7, epoch=0","k"],[262,"send PID=7 seq=12 → P0 @9"],[265,"ack lost","r"],[268,"retry PID=7 seq=12"],[271,"[broker 1] seq 12 already written for PID 7 → ack, no append","k"],[283,"[C1] poll P0 @6–9 → charging cards"],[288,"[C1] crashed before commitSync","r"],[294,"[C1] restart · resume from committed offset 6","r"],[299,"[db] order #1042 charged twice","r"],[305,"[db] INSERT … ON CONFLICT (order_id) DO NOTHING","k"],[313,"beginTransaction()","k"],[315,"send(invoices) ×2 · uncommitted"],[316,"sendOffsetsToTransaction(billing, orders-0=10)"],[318,"commitTransaction() → COMMIT markers","k"],[320,"read_committed consumers can now read invoices","k"],[330,"[mm2] MirrorSourceConnector us-east → eu-west: orders → us-east.orders","k"],[337,"[mm2] replication lag ≈ 2 s","d"],[346,"[mm2] checkpoint billing us-east.orders-0: 9 → 7","k"],[354,"[eu-west] local producer → orders"],[357,"[mm2 eu→us] → eu-west.orders (prefix prevents loops)","k"],[365,"[us-east] region unreachable","r"],[369,"[eu-west] billing resumes from translated offsets","k"],[372,"[eu-west] some records re-processed → idempotent consumers","d"],[388,"[confluent] Platform / Cloud · same Kafka protocol and client API","d"],[399,"+ Schema Registry · Connect · Flink · ksqlDB","k"],[406,"+ Cluster Linking · tiered storage · RBAC · audit logs","k"],[428,"POST /subjects/orders-value/versions (Order v1) → id 21","k"],[433,"send → [0x00][00 00 00 15][avro…] → P0 @10"],[441,"[C1] GET /schemas/ids/21 → cached","k"],[447,"register v2 (+currency, default) → compatible ✓ id 22","k"],[453,"register v3 (drops customerId) → 409 incompatible ✕","r"],[474,"[legacy-service] send raw JSON → P0 @11","r"],[478,"[C1] SerializationException: Unknown magic byte! @11","r"],[481,"[C1] retry @11 · lag 1","r"],[485,"[C1] retry @11 · lag 3","r"],[490,"ErrorHandlingDeserializer + DefaultErrorHandler(1 s backoff, 3 tries)","k"],[496,"DeadLetterPublishingRecoverer → orders.DLT (+ exception headers)","k"],[498,"[C1] commit 12 · processing @12–14","k"],[508,"transient error → orders-retry-0 → orders-retry-1 → DLT","k"],[515,"[alert] 1 record in orders.DLT","r"],[519,"[replay] orders.DLT → orders P0 @15 (fixed)","k"]];
+const KC={A:0x2fc6cf,B:0xe0a526,C:0x8fbf4a},DUP=0xe0457b,ACK=0x6fe39a,RED=0xd8204f;
+const BX=[-4.2,0,4.2],PY=[1.4,0,-1.4],R2=30,R2PY=[1.6,.6,-.4];
+const fig=document.getElementById('fig');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const cl=x=>Math.min(1,Math.max(0,x)),ss=u=>u*u*(3-2*u);
+const mix=(a,b,u)=>new THREE.Vector3().lerpVectors(a,b,u);
+const arc=(a,b,u,h,z)=>{const p=mix(a,b,u),s=Math.sin(Math.PI*u);p.y+=s*(h||0);p.z+=s*(z||0);return p};
+const tp=(b,p,o)=>V(BX[b]-1.5+o*.2,PY[p],.85);
+const r2p=(p,o)=>V(R2-1.9+o*.3,R2PY[p],.85);
+const PR=V(-12,0,0);
+const leaderOf=(p,t)=>p===0?0:p===2?2:(t<156?1:2);
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0,0);fig.prepend(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,400);
+scene.add(new THREE.AmbientLight(0xffffff,.62));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(-6,10,12);scene.add(dl);
+const grid=new THREE.GridHelper(140,70,0x3a2f2b,0x261e1b);grid.position.set(18,-7,0);scene.add(grid);
+const anim=[];
+function mats(m){const out=[];m.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>out.push(x))});return out}
+function add(m,k){k.sort((a,b)=>a[0]-b[0]);const ms=mats(m);ms.forEach(x=>{x.transparent=true});scene.add(m);anim.push({m,k,ms,base:ms.map(x=>x.userData.base==null?1:x.userData.base)});return m}
+function KB(){const k=[];const o={k,at(t,p,op,s){k.push([t,p.x,p.y,p.z,op==null?1:op,s==null?1:s]);return o},mv(t0,t1,a,b,h,z,op0,op1,s0,s1){op0=op0==null?1:op0;op1=op1==null?1:op1;s0=s0==null?1:s0;s1=s1==null?1:s1;for(let i=0;i<=8;i++){const u=i/8,e=ss(u),p=arc(a,b,e,h,z);k.push([t0+(t1-t0)*u,p.x,p.y,p.z,op0+(op1-op0)*e,s0+(s1-s0)*e])}return o}};return o}
+function vis(a,b,p,op,f){f=f||.6;op=op==null?1:op;return KB().at(a,p,0).at(a+f,p,op).at(b-f,p,op).at(b,p,0).k}
+function evalK(k,t){if(t<k[0][0])return[k[0][1],k[0][2],k[0][3],0,k[0][5]];const L=k[k.length-1];if(t>=L[0])return L.slice(1);let i=0;while(i<k.length-2&&t>=k[i+1][0])i++;const a=k[i],b=k[i+1],u=(t-a[0])/((b[0]-a[0])||1);const r=[];for(let j=1;j<6;j++)r.push(a[j]+(b[j]-a[j])*u);return r}
+const std=(c,e,o)=>{const m=new THREE.MeshStandardMaterial(Object.assign({color:c,emissive:c,emissiveIntensity:e||0,roughness:.45},o||{}));return m};
+const cube=c=>new THREE.Mesh(new THREE.BoxGeometry(.17,.17,.17),std(c,.3));
+const ball=(c,r)=>new THREE.Mesh(new THREE.SphereGeometry(r||.13,16,12),std(c,.7));
+const boxM=(w,h,d,c,e)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),std(c,e||.15));
+function line(a,b,c){return new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0,0,0),b.clone().sub(a)]),new THREE.LineBasicMaterial({color:c}))}
+function edgeBox(w,h,d,c,ec,op){const g=new THREE.Group();const mm=new THREE.MeshStandardMaterial({color:c,depthWrite:false});mm.userData.base=op;g.add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mm));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:ec})));return g}
+const labs=[];
+function lab(txt,cls,pos,a,b){const e=document.createElement('div');e.className='lab '+(cls||'');e.textContent=txt;e.style.opacity=0;fig.insertBefore(e,document.getElementById('cap'));labs.push({e,pos,a,b})}
+// ---------- static cluster ----------
+const brokers=BX.map((x,b)=>add(edgeBox(3.4,4.6,1.5,0x24464b,0x2fc6cf,.28),vis(2,END+1,V(x,0,0))));
+BX.forEach((x,b)=>{lab('Broker '+(b+1),'big',V(x,2.75,0),2,END+1);PY.forEach((y,p)=>add(boxM(3.1,.06,.06,0x6a5a53,0),vis(18,END+1,V(x,y,.8))))});
+const glow=(b,p,a,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,.38),new THREE.MeshBasicMaterial({color:0x0d7680,depthWrite:false}));m.material.userData.base=.55;add(m,vis(a,z,V(BX[b],PY[p],.76)))};
+glow(0,0,18,END+1);glow(1,1,18,156.4);glow(2,1,156.2,END+1);glow(2,2,18,END+1);
+lab('P0 leader','',V(BX[0]-.85,PY[0]+.34,.9),20,200);lab('P1 leader','',V(BX[1]-.85,PY[1]+.34,.9),20,156);lab('P1 leader','g',V(BX[2]-.85,PY[1]+.34,.9),156.5,200);lab('P2 leader','',V(BX[2]-.85,PY[2]+.34,.9),20,200);
+[[1,0],[2,0],[0,1],[2,1],[0,2],[1,2]].forEach(([b,p])=>lab('P'+p+' follower','n',V(BX[b]-.85,PY[p]+.34,.9),92,124));
+lab('Topic: orders · 3 partitions','big',V(0,3.55,0),20,90);
+const prod=add(boxM(1.8,1.2,1,0x3a302c,.1),vis(1,END+1,PR));lab('Producer · orders-service','big',PR.clone().add(V(0,1,0)),1,326);
+// ---------- records ----------
+const RECS=[];
+function rec(o){const L=leaderOf(o.p,o.t),dst=tp(L,o.p,o.o),col=o.dup?DUP:KC[o.key];
+ const kb=KB();if(o.path)o.path(kb,dst);else kb.at(o.t-1.6,PR,0).mv(o.t-1.6,o.t,PR,dst,.6,1.6,0,1);add(cube(col),kb.k);
+ const fol=[0,1,2].filter(b=>b!==L);const cps=o.copies||(o.t<95?fol.map(b=>[b,0]):fol.map((b,i)=>[b,o.t+1.6+i*.4]));let hw=o.t;
+ cps.forEach(([b,ct])=>{const q=tp(b,o.p,o.o),m=cube(col);if(ct===0){add(m,KB().at(95.5+b*.6+o.p*.25,q,0).at(96.8+b*.6+o.p*.25,q,1).k)}else{add(m,KB().at(ct-1.5,dst,0).mv(ct-1.5,ct,dst,q,.5,.6,.2,1).k);hw=Math.max(hw,ct)}});
+ if(o.hw)hw=o.hw;RECS.push({p:o.p,o:o.o,arr:o.t,hw});
+ if(o.p===0)lab(String(o.o),'n',tp(0,0,o.o).add(V(0,-.3,0)),o.t,92)}
+[[24,'A',0,0],[26,'B',1,0],[28,'C',2,0],[30,'A',0,1],[32,'B',1,1],[34,'A',0,2],[48,'C',2,1],[51,'A',0,3],[54,'B',1,2],[57,'C',2,2],[60,'A',0,4],[63,'B',1,3]].forEach(r=>rec({t:r[0],key:r[1],p:r[2],o:r[3]}));
+[0,1,2].forEach(i=>{const BA=V(-9.9+i*.32,2.4,0),BB=V(-9.6+i*.22,2.4,0);rec({t:77,key:'B',p:1,o:4+i,path:(kb,dst)=>kb.at(71+i,PR,0).mv(71+i,72+i,PR,BA,.4,0,0,1).at(74,BA).mv(74,75,BA,BB,0,0,1,1,1,.75).mv(75,77,BB,dst,.8,1,1,1,.75,1)})});
+lab('key=A → murmur2 % 3 = 0','k',V(-8,1.6,0),49.5,52.5);lab('key=B → murmur2 % 3 = 1','k',V(-8,1.6,0),52.6,55.5);lab('key=C → murmur2 % 3 = 2','k',V(-8,1.6,0),55.6,58.5);
+lab('batch → P1 · lz4','k',V(-9.6,3.1,0),72.5,77);
+rec({t:106,key:'A',p:0,o:5,copies:[[1,110.5],[2,111.5]],hw:112});
+rec({t:129,key:'A',p:0,o:6,copies:[[1,133.5],[2,134.5]]});
+rec({t:138,key:'C',p:2,o:3,copies:[[0,140.4],[1,141]]});
+rec({t:160,key:'B',p:1,o:7,copies:[[0,162.4],[1,171]],hw:162.4});
+rec({t:244,key:'A',p:0,o:7});rec({t:250,key:'A',p:0,o:8,dup:1});rec({t:262,key:'A',p:0,o:9});
+const pulse=(c,a,b,t0,t1,fadeHalf,r)=>{const kb=KB().at(t0,a,0);if(fadeHalf){const mid=mix(a,b,.5);kb.mv(t0,t1,a,mid,.4,.5,1,0)}else kb.mv(t0,t1,a,b,.4,.6,1,1).at(t1+.3,b,0);add(ball(c,r),kb.k)};
+// HW / LEO bars
+const bar=(c,k)=>add(boxM(.05,.55,.1,c,.6),k);
+const hx=n=>V(BX[0]-1.5+(n-.5)*.2,PY[0],.95);
+bar(RED,KB().at(100,hx(5),0).at(100.6,hx(5)).at(112,hx(5)).mv(112,112.8,hx(5),hx(6)).at(124.4,hx(6)).at(125,hx(6),0).k);
+bar(0x2fc6cf,KB().at(100,hx(5).add(V(0,0,.1)),0).at(100.6,hx(5).add(V(0,0,.1))).at(106,hx(5).add(V(0,0,.1))).mv(106,106.8,hx(5).add(V(0,0,.1)),hx(6).add(V(0,0,.1))).at(124.4,hx(6).add(V(0,0,.1))).at(125,hx(6).add(V(0,0,.1)),0).k);
+lab('HW','r',()=>hx(T<112.4?5:6).add(V(-.15,.5,0)),100.5,125);lab('LEO','k',()=>hx(T<106.4?5:6).add(V(.2,-.5,0)),100.5,125);
+lab('ISR = {1, 2, 3}','big',V(0,-3.1,0),114,124);
+// segments
+['00000000.log','00000400.log','00000800.log · active'].forEach((n,i)=>{const p=V(-2.7+i*2.7,-4.9,2.2);const end=i===0?86.6:91;add(boxM(2.4,.75,.5,[0x0d7680,0x0d7680,0x2fc6cf][i],.2),vis(79+i*.5,end,p));add(boxM(1.1,.3,.3,0x6a5a53,0),vis(79.5+i*.5,end,p.clone().add(V(-.6,-.7,0))));add(boxM(1.1,.3,.3,0x6a5a53,0),vis(79.5+i*.5,end,p.clone().add(V(.6,-.7,0))));lab(n,'',p.clone().add(V(0,.62,0)),79.5+i*.5,end);lab('.index   .timeindex','n',p.clone().add(V(0,-1.15,0)),80+i*.5,end)});
+lab('partition folder orders-0/','big',V(0,-3.5,2.2),79,91);lab('deleted by retention (7 days)','r',V(-2.7,-4.9,2.6),85,88);
+// acks
+pulse(ACK,tp(0,0,6),PR,130,131.8);pulse(ACK,tp(2,2,3),PR,141.4,143.2);pulse(ACK,tp(2,1,7),PR,162.6,164.2);
+lab('acks=1: ack before followers copy','r',tp(0,0,6).add(V(0,.75,0)),129,135);lab('acks=all: ack after the ISR has it','g',tp(2,2,3).add(V(0,-.6,0)),138.5,145);
+// broker failure
+add(edgeBox(3.6,4.8,1.7,RED,0xff5577,.32),vis(151.6,167.6,V(BX[1],0,0)));
+lab('Broker 2 down','r',V(BX[1],3.35,0),152,167.5);lab('new leader for P1','g',V(BX[2],PY[1]-.4,1),156.5,165);lab('catching up → rejoins ISR','g',V(BX[1],3.35,0),168,175);
+// controllers
+const CTX=[-2,0,2],CY=5.6;
+CTX.forEach((x,i)=>{const m=new THREE.Mesh(new THREE.OctahedronGeometry(.45),std(i===1?0xe0457b:0x8a7a74,i===1?.5:.1,{flatShading:true}));add(m,vis(149,END+1,V(x,CY,0)))});
+lab('KRaft controller quorum','big',V(0,6.55,0),149,326);lab('active controller','r',V(0,4.85,0),178,198);
+pulse(0xe0457b,V(0,CY,0),V(BX[2],2.3,0),154.6,156.2);pulse(0xe0457b,V(0,CY,0),V(BX[0],2.3,0),154.6,156.2);
+[182,189].forEach(t0=>{pulse(0xe0457b,V(0,CY,0),V(-2,CY,0),t0,t0+1.4,0,.1);pulse(0xe0457b,V(0,CY,0),V(2,CY,0),t0,t0+1.4,0,.1);BX.forEach(x=>pulse(0x2fc6cf,V(0,CY,0),V(x,2.3,0),t0+2,t0+3.6,0,.1))});
+lab('__cluster_metadata (Raft log)','k',V(0,4.3,1),181,197);
+// consumers
+const CXX=11,CYY=[2,0,-2],CP=i=>V(CXX,CYY[i],0);
+[[199,325],[199,241],[219,326]].forEach(([a,b],i)=>{add(boxM(1.8,1,.8,0x3a302c,.1),vis(a,b,CP(i)));lab('C'+(i+1),'big',CP(i).add(V(0,.75,0)),a,b)});
+lab('Consumer group: billing','big',V(CXX,3.4,0),199,325);
+const lend=(p)=>tp(leaderOf(p,250),p,15).add(V(.2,0,0));
+[[0,0,201,325],[1,1,201,232],[1,2,236,325],[2,1,201,221.5],[2,2,224,325]].forEach(([p,c,a,b])=>{const s=lend(p);add(line(s,CP(c),0x2fc6cf),vis(a,b,s,.8))});
+lab('C3 joins → only P2 moves','g',V(CXX,-3.2,0),220,227.5);
+add(edgeBox(2,1.2,1,RED,0xff5577,.4),vis(229.6,241,CP(1)));lab('C2 dies → only P1 moves','r',V(CXX,-3.2,0),231,238.5);
+const fetch=(p,o,c,t0)=>{const a=tp(leaderOf(p,t0),p,o),kb=KB().at(t0,a,0).mv(t0,t0+1.6,a,CP(c),.6,1,1,1).at(t0+1.9,CP(c),0);add(cube(KC[['A','B','C'][p]]),kb.k)};
+[0,1,2].forEach(o=>fetch(0,o,0,204+o*.6));[0,1].forEach(o=>fetch(1,o,1,205+o*.6));[0,1].forEach(o=>fetch(2,o,1,206+o*.6));
+const OFB=V(-4.2,-3.45,.8);add(boxM(2.6,.5,.5,0x6a5a53,.1),vis(210,325,OFB));lab('__consumer_offsets','',OFB.clone().add(V(0,-.55,0)),210,325);
+pulse(0x2fc6cf,CP(0),OFB,213.4,215.4);pulse(0x2fc6cf,CP(1),OFB,214,216);
+// producer duplicates
+pulse(ACK,tp(0,0,7),PR,244.6,246.4,1);lab('ack lost ✕','r',mix(tp(0,0,7),PR,.5).add(V(0,.9,0)),246,249.5);
+lab('duplicate!','r',tp(0,0,8).add(V(0,.62,0)),250,262);
+lab('PID 7 · seq 12','k',PR.clone().add(V(0,-1,0)),258,273);
+pulse(ACK,tp(0,0,9),PR,262.6,264.6,1);lab('ack lost ✕','r',mix(tp(0,0,9),PR,.5).add(V(0,.9,0)),264.4,267.5);
+const near=tp(0,0,10).add(V(0,.5,.55));add(cube(KC.A),KB().at(266.4,PR,0).mv(266.4,268.4,PR,near,.6,1.4,0,1).at(270,near).mv(270,271.4,near,near.clone().add(V(-1.4,1.2,0)),0,0,1,0).k);
+lab('seq 12 already stored → ack, no append','g',tp(0,0,9).add(V(0,1.15,0)),269.5,276);
+pulse(ACK,near,PR,271.4,273.2);
+// consumer duplicates + EOS
+const DB=V(15.5,2,0);add(new THREE.Mesh(new THREE.CylinderGeometry(.7,.7,1.2,32),std(0x8a7a74,.1)),vis(281,325,DB));lab('Payments DB','big',DB.clone().add(V(0,1,0)),281,325);
+[[282.5,285],[294,297]].forEach(([f,c])=>{[6,7,8,9].forEach((o,i)=>{fetch(0,o,0,f+i*.45);pulse(0xe0a526,CP(0),DB,c+i*.4,c+i*.4+1.1,0,.11)})});
+add(edgeBox(2,1.2,1,RED,0xff5577,.45),vis(287.8,292.4,CP(0)));lab('crash before commit','r',CP(0).add(V(0,-.85,0)),288,293);
+lab('charged twice!','r',DB.clone().add(V(0,-1,0)),299,305);lab('UPSERT on order_id → charged once','g',DB.clone().add(V(0,-1,0)),305.2,312);
+const IV=V(4.2,-4.3,.85);add(boxM(3.1,.06,.06,0x6a5a53,0),vis(312,325,IV));lab('topic invoices','',IV.clone().add(V(2.45,0,0)),312,325);
+[0,1].forEach(i=>{const q=V(2.85+i*.3,-4.3,.85);const m=cube(0xd9cfc9);m.material.userData.base=.35;add(m,KB().at(313.6+i*.4,CP(0),0).mv(313.6+i*.4,315.4+i*.4,CP(0),q,1,1,0,1).at(319,q).at(319.3,q,0).k);add(cube(0xd9cfc9),vis(319,325,q,1,.3))});
+pulse(0x2fc6cf,CP(0),OFB,315.8,317.4);
+add(boxM(.08,.5,.24,DUP,.8),vis(318.3,325,V(3.45,-4.3,.85)));lab('COMMIT marker','r',V(3.45,-4.85,1),318.4,325);lab('uncommitted (hidden from read_committed)','n',V(3.2,-3.75,1),314.5,318.8);
+// multi-region
+const REG1=new THREE.Mesh(new THREE.PlaneGeometry(31,16),new THREE.MeshBasicMaterial({color:0x0d7680,depthWrite:false}));REG1.material.userData.base=.07;add(REG1,vis(326,387,V(-.5,.3,-2.2)));
+const REG2=new THREE.Mesh(new THREE.PlaneGeometry(20,13),new THREE.MeshBasicMaterial({color:0x7a8f3a,depthWrite:false}));REG2.material.userData.base=.08;add(REG2,vis(326,387,V(33,.3,-2.2)));
+lab('Region us-east','big',V(-.5,8.6,0),326,387);lab('Region eu-west','big',V(33,7.1,0),326,387);
+add(edgeBox(4.6,5.6,1.5,0x2b3d1c,0x8fbf4a,.3),vis(327,387,V(R2,0,0)));lab('eu-west cluster','big',V(R2,3.2,0),327,387);lab('us-east.orders · P0–P2','n',V(R2,2.25,.9),329,387);
+R2PY.forEach((y,p)=>{add(boxM(3.4,.06,.06,0x6a5a53,0),vis(327,387,V(R2,y,.8)));});
+add(boxM(3.4,.06,.06,0x6a5a53,0),vis(352,387,V(R2,-1.8,.8)));lab('orders (local)','n',V(R2,-1.15,.9),352,387);
+const MM=V(18,1.2,0),MMB=V(18,-3.6,0);add(boxM(3.2,1.2,1,0x24464b,.25),vis(328,387,MM));lab('MirrorMaker 2 · us-east → eu-west','big',MM.clone().add(V(0,1,0)),328,387);
+add(boxM(3.2,1.2,1,0x2b3d1c,.25),vis(351,387,MMB));lab('MirrorMaker 2 · eu-west → us-east','big',MMB.clone().add(V(0,-1,0)),351,387);
+[0,1,2].forEach(p=>[0,1,2].forEach(n=>{const t0=330+(p*3+n)*1.3,a=tp(leaderOf(p,330),p,n);add(cube(KC[['A','B','C'][p]]),KB().at(t0,a,0).mv(t0,t0+2.4,a,MM,1.5,1,0,1).mv(t0+2.4,t0+4.6,MM,r2p(p,n),1.5,1,1,1).k)}));
+lab('async · ≈2 s behind','k',MM.clone().add(V(0,-1,0)),336,350);
+const CKB=V(R2,-3.2,.8);add(boxM(2.6,.4,.4,0x6a5a53,.1),vis(344,387,CKB));lab('checkpoints: billing 9 → 7','k',CKB.clone().add(V(0,-.5,0)),344.5,363);pulse(0x2fc6cf,MM,CKB,345,347);
+const LP=V(39.5,-1.8,0);add(boxM(1.6,1,.8,0x3a302c,.1),vis(352,387,LP));lab('eu-west producer','',LP.clone().add(V(0,.75,0)),352,387);
+const ER=V(0,-3.9,.85);add(boxM(3.1,.06,.06,0x6a5a53,0),vis(357,387,ER));lab('eu-west.orders (remote topic)','n',ER.clone().add(V(0,.3,0)),358,387);
+add(cube(0xb58ae0),KB().at(353,LP,0).mv(353,354.8,LP,V(R2-1.9,-1.8,.85),.6,.6,0,1).mv(356,358.5,V(R2-1.9,-1.8,.85),MMB,-1,1,1,1).mv(358.5,361.5,MMB,V(-1.35,-3.9,.85),-1,1,1,1).k);
+lab('prefix = source region → no loops','g',MMB.clone().add(V(0,1,0)),358,364);
+const OUT=new THREE.Mesh(new THREE.PlaneGeometry(31,16),new THREE.MeshBasicMaterial({color:RED,depthWrite:false}));OUT.material.userData.base=.22;add(OUT,vis(364.2,387,V(-.5,.3,3.5)));lab('us-east outage','r',V(-.5,5.2,4),364.5,387);
+const EC=[V(37.5,2.3,0),V(37.5,.8,0)];EC.forEach((p,i)=>{add(boxM(1.6,.9,.8,0x3a302c,.1),vis(367,387,p));lab('C'+(i+1)+' (eu-west)','',p.clone().add(V(0,.7,0)),367,387)});
+[[0,0],[1,1],[2,1]].forEach(([p,c])=>{const s=V(R2+1.75,R2PY[p],.85);add(line(s,EC[c],0x8fbf4a),vis(368,387,s,.8))});
+// ---------- confluent ----------
+const tile=(txt,sub,p,w,a,b,c)=>{add(boxM(w,1.3,.6,c||0x24464b,.3),vis(a,b,p));lab(txt,'big',p.clone().add(V(0,.25,.4)),a+.3,b);if(sub)lab(sub,'n',p.clone().add(V(0,-.3,.4)),a+.5,b)};
+const SRP=V(-12,4.4,0);
+tile('Schema Registry','schemas · compatibility · governance',SRP,4.8,392,END+1,0x5a2a3a);
+tile('Kafka Connect','pre-built source and sink connectors',V(-12,-3.9,0),4.8,394,425);
+tile('Flink · ksqlDB','stream processing in SQL',V(11.5,3.6,0),4.8,396,425);
+tile('Cluster Linking','mirrors topics and keeps offsets',V(11.5,.4,0),4.8,398,425);
+tile('Control Center · Cloud console','RBAC · audit logs · monitoring',V(11.5,-2.8,0),5.4,400,425);
+tile('Tiered storage','old segments → object storage',V(0,-4.3,0),5.4,402,425);
+{const sl=boxM(32,.3,7,0x12363a,.2);sl.material.userData.base=.6;add(sl,vis(390,425,V(0,-6,0)))}
+lab('Confluent Platform · Confluent Cloud','big',V(0,-6.5,3.6),390,425);lab('same Apache Kafka engine at the core','g',V(0,3.6,0),390,425);
+lab('Producer · orders-service','big',PR.clone().add(V(0,1,0)),386,END+1);
+// ---------- schema registry ----------
+const SRC=0xf07ea5;
+pulse(SRC,PR,SRP,428,429.8);pulse(SRC,SRP,PR,430,431.6);lab('subject orders-value · v1 → id 21','k',SRP.clone().add(V(0,1.1,0)),430,445.5);
+lab('0x00 | 00 00 00 15 | Avro payload…','k',PR.clone().add(V(0,-1.05,0)),433,442);lab('magic byte · schema id 21 · data','n',PR.clone().add(V(0,-1.55,0)),433,442);
+rec({t:435,key:'A',p:0,o:10});rec({t:437,key:'C',p:2,o:4});
+const CN=CP(0);add(boxM(1.8,1,.8,0x3a302c,.1),vis(438,END+1,CN));lab('C1 · billing','big',CN.clone().add(V(0,.75,0)),438,END+1);
+{const s0=lend(0);add(line(s0,CN,0x2fc6cf),vis(438,END+1,s0,.8))}
+fetch(0,10,0,439);pulse(SRC,CN,SRP,441,443);pulse(SRC,SRP,CN,443.2,445);lab('GET /schemas/ids/21 → cached','k',CN.clone().add(V(0,-.85,0)),441,450);
+pulse(SRC,PR,SRP,446.5,448);lab('v2 adds currency (default) → BACKWARD ✓ id 22','g',SRP.clone().add(V(0,1.1,0)),448,452.6);
+pulse(DUP,PR,SRP,452.6,454);pulse(RED,SRP,PR,454.2,455.8);lab('v3 drops customerId → 409 rejected','r',SRP.clone().add(V(0,1.1,0)),454,461);
+lab('compatibility = BACKWARD (default)','k',SRP.clone().add(V(0,-1.1,0)),457,468);
+// ---------- poison messages ----------
+const LPR=V(-12,-3.6,0);add(boxM(1.8,1,1,0x4a2a2a,.1),vis(471,END+1,LPR));lab('legacy-service (no Schema Registry)','big',LPR.clone().add(V(0,.9,0)),471,END+1);
+rec({t:474,key:'A',p:0,o:11,dup:1,path:(kb,dst)=>kb.at(472.4,LPR,0).mv(472.4,474,LPR,dst,.6,1.6,0,1)});
+lab('raw JSON · no magic byte','r',tp(0,0,11).add(V(0,.55,0)),474,489);
+[480,482,484].forEach((t,i)=>rec({t,key:'A',p:0,o:12+i}));
+{const pz=tp(0,0,11),mid=mix(pz,CN,.55);const kb=KB().at(477.4,pz,0).mv(477.4,478.8,pz,CN,.5,.8,0,1);let tt=478.8;for(let n=0;n<4;n++){kb.mv(tt,tt+.8,CN,mid,.3,0,1,1).mv(tt+.8,tt+1.6,mid,CN,.3,0,1,1);tt+=2.2;kb.at(tt,CN)}kb.at(488.6,CN).at(489,CN,0);add(cube(DUP),kb.k)}
+add(edgeBox(2,1.2,1,RED,0xff5577,.35),vis(478.8,488.8,CN));lab('stuck on offset 11 · lag growing','r',CN.clone().add(V(0,-.85,0)),479.5,489);
+const DL=V(BX[0],-3.6,.85),DL0=V(BX[0]-1.5,-3.6,.85);add(boxM(3.1,.06,.06,0x6a5a53,0),vis(489,END+1,DL));lab('orders.DLT','',DL.clone().add(V(-2.4,0,0)),489.5,END+1);
+{const pz=tp(0,0,11);add(cube(DUP),KB().at(490.6,pz,0).mv(490.6,491.8,pz,CN,.5,.8,0,1).at(495.6,CN).mv(495.6,497.4,CN,DL0,1,1.2,1,1).k)}
+[492,493.6,495].forEach((t,i)=>{add(edgeBox(2,1.2,1,0xe0a526,0xffd27a,.35),vis(t,t+.7,CN,1,.2));lab('attempt '+(i+1)+' of 3 · backoff','r',CN.clone().add(V(0,-.85,0)),t,t+1.5)});
+lab('headers: exception, topic, partition, offset 11','k',DL.clone().add(V(0,-.55,0)),497,505);
+[12,13,14].forEach((o,i)=>fetch(0,o,0,498+i*.6));
+[['orders-retry-0 · 5 s delay',-4.4],['orders-retry-1 · 30 s delay',-5.1]].forEach(([n,y])=>{const q=V(BX[0],y,.85);add(boxM(3.1,.06,.06,0x6a5a53,0),vis(506,END+1,q));lab(n,'n',q.clone().add(V(-3.3,0,0)),506.5,END+1)});
+add(cube(0xe0a526),KB().at(509,CN,0).mv(509,511,CN,V(BX[0]-1.5,-4.4,.85),1,1,0,1).at(511.6,V(BX[0]-1.5,-4.4,.85)).mv(511.6,513.2,V(BX[0]-1.5,-4.4,.85),CN,1,1,1,1).at(513.5,CN,0).k);
+lab('DB timeout → retry later, partition keeps flowing','k',CN.clone().add(V(0,-.85,0)),509,514);
+add(cube(KC.A),KB().at(516.5,DL0,0).at(517,DL0).mv(517,519.5,DL0,tp(0,0,15),1.2,1,1,1).k);RECS.push({p:0,o:15,arr:519.5,hw:519.5});
+lab('fixed and replayed → offset 15','g',tp(0,0,15).add(V(0,.55,0)),519,526);lab('alert: 1 record in DLT','r',DL.clone().add(V(0,-.55,0)),514.5,519);
+// ---------- camera ----------
+const KF=[[0,[0,3,30],[0,0,0]],[14,[0,2,26],[0,0,0]],[20,[-3,1.5,15],[-1,.5,0]],[44,[-3,1.5,15],[-1,.5,0]],[47,[-5,1,17],[-3.5,0,0]],[68,[-5,1,17],[-3.5,0,0]],[71,[-9,1.6,10],[-8.5,1,0]],[76.5,[-5,1,15],[-3,0,0]],[79.5,[0,-1.5,11],[0,-3.6,1]],[89,[0,-1.5,11],[0,-3.6,1]],[92,[0,2,17],[0,0,0]],[124,[0,2,17],[0,0,0]],[126,[-4.5,1,21],[-3.5,0,0]],[149,[-4.5,1,21],[-3.5,0,0]],[152,[0,2,17],[0,.2,0]],[177,[0,2.5,18],[0,.5,0]],[181,[0,7.5,13],[0,3.4,0]],[196,[0,7.5,13],[0,3.4,0]],[200,[3.5,1.5,22],[3,0,0]],[239,[3.5,1.5,22],[3,0,0]],[242,[-4.5,1,20],[-3.5,.4,0]],[279,[-4.5,1,20],[-3.5,.4,0]],[282,[7,1.5,22],[6.5,-.4,0]],[323,[6.5,0,22],[6,-.9,0]],[327,[14,5,50],[14,0,0]],[349,[14,5,50],[14,0,0]],[352,[20,1,32],[21,-.8,0]],[362,[18,2,36],[18,-.5,0]],[366,[14,5,51],[14,0,0]],[383,[14,5,52],[14,0,0]],[390,[0,1.5,31],[0,.3,0]],[423,[0,1.5,31],[0,.3,0]],[427,[-1.5,2,29],[-1.2,.8,0]],[468,[-1.5,2,29],[-1.2,.8,0]],[472,[-1,.5,29],[-1,-.8,0]],[520,[-1,.5,29],[-1,-.8,0]],[END,[0,3,32],[0,0,0]]];
+function camAt(t){let a=KF[0],b=KF[KF.length-1];for(let n=0;n<KF.length-1;n++)if(t>=KF[n][0]&&t<=KF[n+1][0]){a=KF[n];b=KF[n+1];break}const u=ss(cl((t-a[0])/((b[0]-a[0])||1)));return[mix(V(...a[1]),V(...b[1]),u),mix(V(...a[2]),V(...b[2]),u)]}
+let yaw=0,pitch=0,drag=null;
+fig.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch};fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!drag)return;yaw=Math.max(-1,Math.min(1,drag.yaw-(e.clientX-drag.x)*.005));pitch=Math.max(-.5,Math.min(.6,drag.pitch+(e.clientY-drag.y)*.004))});
+fig.addEventListener('pointerup',()=>drag=null);fig.addEventListener('pointercancel',()=>drag=null);fig.addEventListener('dblclick',()=>{yaw=0;pitch=0});
+function size(){const w=fig.clientWidth,h=fig.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(fig);size();
+// ---------- panel ----------
+let T=0;
+const capEl=document.getElementById('cap'),scrub=document.getElementById('scrub'),timeEl=document.getElementById('time'),playBtn=document.getElementById('play'),chip=document.getElementById('chip'),logEl=document.getElementById('log'),chapEl=document.getElementById('chap'),cfgEl=document.getElementById('cfg'),ptEl=document.getElementById('pt'),gtEl=document.getElementById('gt'),gw=document.getElementById('gw');
+chapEl.innerHTML=CHAP.map(c=>'<button type="button">'+c[1]+'</button>').join('');
+chapEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)T=CHAP[[...chapEl.children].indexOf(b)][0]+.01});
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const lastOf=(arr,t)=>{let r=0;arr.forEach((c,n)=>{if(t>=c[0])r=n});return r};
+function groupRows(t){if(t<198||(t>=325&&t<438))return null;if(t>=438)return t>=478.5&&t<497.5?[['C1','P0, P1, P2 · stuck @11','bad']]:[['C1','P0, P1, P2']];if(t<220)return[['C1','P0'],['C2','P1, P2']];if(t<224)return[['C1','P0'],['C2','P1, P2'],['C3','joining…']];if(t<230)return[['C1','P0'],['C2','P1'],['C3','P2']];if(t<236)return[['C1','P0'],['C2','✕ dead','bad'],['C3','P2']];const c1=t>=288&&t<292.4?['C1','P0 · crashed','bad']:['C1','P0'];return[c1,['C3','P1, P2']]}
+let capIdx=-1,logN=-1,pk='',gk='',ck=-1,chIdx=-1;
+function ui(t){
+ const ci=lastOf(CAPS,t);if(ci!==capIdx){capIdx=ci;capEl.textContent=CAPS[ci][1];capEl.classList.remove('fresh');void capEl.offsetWidth;capEl.classList.add('fresh')}
+ const ch=lastOf(CHAP,t);if(ch!==chIdx){chIdx=ch;chip.textContent=(ch+1)+' · '+CHAP[ch][1];[...chapEl.children].forEach((b,n)=>b.className=n===ch?'on':'')}
+ const cf=lastOf(CFG,t);if(cf!==ck){ck=cf;cfgEl.textContent=CFG[cf][1]}
+ const down=t>=154&&t<174;
+ const rows=[0,1,2].map(p=>{const leo=RECS.filter(r=>r.p===p&&r.arr<=t).length,hw=RECS.filter(r=>r.p===p&&r.hw<=t).length;const L=leaderOf(p,t)+1;return '<tr><td>P'+p+'</td><td'+(p===1&&t>=156&&t<200?' class="chg"':'')+'>Broker '+L+'</td><td'+(down?' class="bad"':'')+'>'+(down?'{1, 3}':'{1, 2, 3}')+'</td><td class="n">'+leo+'</td><td class="n'+(leo!==hw?' bad':'')+'">'+hw+'</td></tr>'}).join('');
+ if(rows!==pk){pk=rows;ptEl.innerHTML=rows}
+ const g=groupRows(t);const gs=g?g.map(r=>'<tr><td>'+r[0]+'</td><td'+(r[2]?' class="bad"':'')+'>'+r[1]+'</td></tr>').join(''):'';if(gs!==gk){gk=gs;gw.hidden=!g;gtEl.innerHTML=gs}
+ const n=LOG.filter(l=>l[0]<=t).length;if(n!==logN){logN=n;logEl.textContent='';LOG.slice(0,n).forEach(l=>{const s=document.createElement('span');if(l[2])s.className=l[2];s.textContent=l[1]+'\n';logEl.appendChild(s)});logEl.scrollTop=logEl.scrollHeight}
+ if(document.activeElement!==scrub)scrub.value=t;timeEl.textContent=fmt(t)+' / '+fmt(END)}
+let playing=!reduce,speed=1,last=performance.now();
+function setPlay(v){playing=v;playBtn.textContent=playing?'Pause':(T>=END?'Replay':'Play')}
+playBtn.onclick=()=>{if(!playing&&T>=END)T=0;setPlay(!playing)};
+document.getElementById('restart').onclick=()=>{T=0;setPlay(true)};
+const sp=document.getElementById('speed');sp.onclick=()=>{speed=speed===1?1.5:speed===1.5?.75:1;sp.textContent=speed+'×'};
+scrub.addEventListener('input',()=>{T=+scrub.value});
+addEventListener('keydown',e=>{if(e.target===scrub)return;if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();playBtn.click()}if(e.key==='ArrowRight')T=Math.min(END,T+5);if(e.key==='ArrowLeft')T=Math.max(0,T-5)});
+const v3=new THREE.Vector3();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing){T+=dt*speed;if(T>=END){T=END;setPlay(false)}}
+ if(!drag){yaw*=.985;pitch*=.985}
+ const c=camAt(T),tg=c[1],off=c[0].clone().sub(tg);off.multiplyScalar(Math.max(1,1.6/cam.aspect));off.applyAxisAngle(V(0,1,0),yaw);off.applyAxisAngle(V(1,0,0),-pitch);cam.position.copy(tg).add(off);cam.lookAt(tg);
+ anim.forEach(a=>{const r=evalK(a.k,T);a.m.position.set(r[0],r[1],r[2]);a.m.scale.setScalar(r[4]);a.ms.forEach((x,i)=>{x.opacity=r[3]*a.base[i]});a.m.visible=r[3]>.01});
+ R.render(scene,cam);
+ const fw=fig.clientWidth,fh=fig.clientHeight;
+ labs.forEach(L=>{const o=cl((T-L.a)/.5)*cl((L.b-T)/.5);L.e.style.opacity=o;if(o<.01)return;v3.copy(typeof L.pos==='function'?L.pos():L.pos).project(cam);if(v3.z>1||Math.abs(v3.x)>1.1||Math.abs(v3.y)>1.1){L.e.style.opacity=0;return}L.e.style.left=((v3.x+1)/2*fw)+'px';L.e.style.top=((1-v3.y)/2*fh)+'px'});
+ ui(T);requestAnimationFrame(frame)}
+setPlay(playing);requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

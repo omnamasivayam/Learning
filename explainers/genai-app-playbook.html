@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GenAI App Playbook</title>
+<meta name="claude:search" content="A 3D flip-book study playbook for building generative AI applications: generative vs discriminative AI, foundation models, NLP, prompt engineering, in-context learning, chain of thought, LangChain templates, chat models, output parsers, LCEL, chains, memory, agents, model selection, MLOps and Flask, with previews of RAG and multi-agent systems. Each spread pairs an animated illustration with a plain-language explanation and examples; pages turn with a 3D page-curl. Like an illustrated textbook, revision guide or course companion.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a study companion for one course
+   IDEA a printed field guide: a real hardback whose pages turn, picture on the left, explanation on the right
+   PICTURE the book itself, open on the desk; every spread has its own animated drawing
+   COLOUR warm paper and ink; ultramarine cover and drawings, coral for what matters, sand planes; the desk follows the theme
+   TYPE Spectral for titles, Inter for reading, JetBrains Mono for code
+   LAYOUT laptop: two-page spread centred under a slim bar; phone: one page at a time with the spine at the left edge */
+:root{color-scheme:light dark;--desk:light-dark(#e6dfd1,#121319);--dink:light-dark(#17181f,#ecebe6);--dmute:light-dark(#5b5a55,#a3a29c);--paper:#fcfbf7;--ink:#17181f;--mute:#5c5e6a;--blue:#2a3cff;--blue2:#dfe3ff;--coral:#ff5b3a;--coral2:#ffe3db;--sand:#f2ece0;--line:#ddd5c4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--dink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:hidden;overflow-y:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:100%;padding-top:env(safe-area-inset-top,0px)}
+.top,.bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px max(16px,env(safe-area-inset-left,0px)) 10px max(16px,env(safe-area-inset-right,0px))}
+.brand{font:600 19px/1.1 Spectral,Georgia,serif;letter-spacing:-.01em;margin:0}
+.sel{position:relative}
+.sel select{appearance:none;font:500 15px Inter,sans-serif;min-height:40px;padding:0 38px 0 14px;border-radius:999px;border:1.5px solid var(--dink);background:transparent;color:var(--dink);max-width:min(64vw,360px);cursor:pointer}
+.sel::after{content:"";position:absolute;right:15px;top:16px;width:7px;height:7px;border-right:2px solid var(--dink);border-bottom:2px solid var(--dink);transform:rotate(45deg);pointer-events:none}
+.sel option{color:#17181f;background:#fff}
+@media(max-width:600px){.brand{display:none}.top{flex-wrap:nowrap}}
+.count{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{justify-content:center;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
+.bar button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--dink);background:transparent;color:var(--dink);cursor:pointer}
+.bar button.go{background:var(--blue);border-color:var(--blue);color:#fff}
+.bar button:disabled{opacity:.35;cursor:default}
+.bar button:not(:disabled):hover{transform:translateY(-1px)}
+.track{flex:1;max-width:420px;height:6px;border-radius:9px;background:color-mix(in srgb,var(--dink) 15%,transparent);overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--coral);transition:width .6s}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+#stage{position:relative;display:grid;place-items:center;perspective:2600px;perspective-origin:50% 40%;overflow:visible;touch-action:pan-y}
+#book{position:relative;transform-style:preserve-3d;width:calc(var(--pw)*2);height:var(--ph);transition:transform .8s cubic-bezier(.3,.7,.2,1)}
+#book.one{width:var(--pw)}
+#book.still,#book.still .leaf{transition:none!important}
+.base{position:absolute;top:0;width:var(--pw);height:100%;background:#efe9dc;border-radius:6px;box-shadow:0 30px 50px -22px rgba(10,10,20,.55),0 8px 18px -10px rgba(10,10,20,.35);transform:translateZ(-2px)}
+.base.r{left:50%}.base.l{left:0}#book.one .base.r{left:0}#book.one .base.l{display:none}
+.base.off{opacity:0}
+#book.two .base.r{box-shadow:6px 30px 50px -22px rgba(10,10,20,.55),var(--rsh,0 0 0 transparent)}
+#book.two .base.l{box-shadow:-6px 30px 50px -22px rgba(10,10,20,.55),var(--lsh,0 0 0 transparent)}
+.leaf{position:absolute;top:0;left:50%;width:var(--pw);height:100%;transform-origin:left center;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.36,.62,.2,1)}
+#book.one .leaf{left:0}
+.leaf.fl{transform:rotateY(-180deg)}
+.leaf.gone{visibility:hidden}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;background:var(--paper);border-radius:0 6px 6px 0}
+.face.bk{transform:rotateY(180deg);border-radius:6px 0 0 6px}
+.face::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:linear-gradient(90deg,rgba(23,24,31,.17),rgba(23,24,31,.04) 4%,rgba(0,0,0,0) 9%,rgba(0,0,0,0) 97%,rgba(0,0,0,.05))}
+.face.bk::after{background:linear-gradient(270deg,rgba(23,24,31,.17),rgba(23,24,31,.04) 4%,rgba(0,0,0,0) 9%,rgba(0,0,0,0) 97%,rgba(0,0,0,.05))}
+#book.one .face::after{background:linear-gradient(90deg,rgba(23,24,31,.12),rgba(0,0,0,0) 5%)}
+.face::before{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;background:linear-gradient(90deg,rgba(0,0,0,.28),rgba(0,0,0,.06) 45%,rgba(255,255,255,.25) 80%,rgba(0,0,0,0))}
+.face.bk::before{background:linear-gradient(270deg,rgba(0,0,0,.28),rgba(0,0,0,.06) 45%,rgba(255,255,255,.25) 80%,rgba(0,0,0,0))}
+.leaf.turn .face::before{animation:shade .9s ease-in-out}
+@keyframes shade{50%{opacity:1}}
+.crn{position:absolute;bottom:0;width:48px;height:48px;z-index:6;border:0;padding:0;cursor:pointer;background:none}
+.crn::before{content:"";position:absolute;bottom:0;width:26px;height:26px;transition:width .2s,height .2s;box-shadow:-2px -2px 6px rgba(0,0,0,.12)}
+.crn.nx{right:0}.crn.nx::before{right:0;background:linear-gradient(315deg,var(--desk) 50%,#e7e0d0 50%,#fbf8f1 75%);border-radius:6px 0 0 0}
+.crn.pv{left:0}.crn.pv::before{left:0;background:linear-gradient(45deg,var(--desk) 50%,#e7e0d0 50%,#fbf8f1 75%);border-radius:0 6px 0 0;box-shadow:2px -2px 6px rgba(0,0,0,.12)}
+.crn:hover::before{width:36px;height:36px}
+#book.two .face.fr .crn.pv,#book.one .face.bk .crn{display:none}
+.cv .crn::before{background:linear-gradient(315deg,var(--desk) 50%,#c9cfff 50%,#eef0ff 75%)}
+#src{display:none}
+</style>
+
+<style>
+/* the page itself */
+.pg{position:absolute;inset:0;background:var(--paper);color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;container-type:inline-size;overflow:hidden}
+.pg .sc{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:28px 32px 52px;scrollbar-width:thin;scrollbar-color:#cfc7b6 transparent}
+.pn{position:absolute;bottom:0;left:0;right:0;height:40px;line-height:38px;background:linear-gradient(rgba(252,251,247,0),var(--paper) 45%);text-align:center;font:500 13px Inter,sans-serif;color:var(--mute);z-index:3;pointer-events:none}
+.kick{font:600 13px/1.3 Inter,sans-serif;color:var(--blue);margin:0 0 6px}
+.pg h2{font:600 clamp(25px,7.2cqw,33px)/1.06 Spectral,Georgia,serif;letter-spacing:-.015em;margin:0 0 10px}
+.pg h3{font:600 clamp(21px,6cqw,26px)/1.08 Spectral,Georgia,serif;letter-spacing:-.01em;margin:0}
+.lead{font-size:16px;margin:0 0 12px;color:#2b2c35}
+.pg h4{font:700 15px/1.3 Inter,sans-serif;margin:14px 0 5px}
+.pg p{margin:0 0 8px}
+.pg ul,.pg ol{margin:0 0 8px;padding-left:20px}.pg li{margin:3px 0}
+.pg b,.pg strong{font-weight:650}
+.eg{background:var(--sand);border-radius:10px;padding:10px 13px;margin:10px 0}
+.eg>b:first-child{display:block;font-size:13px;color:var(--coral);margin-bottom:2px}
+.tk{border-top:1.5px solid var(--ink);padding-top:9px;margin-top:14px;font:600 16px/1.4 Spectral,Georgia,serif}
+.tk span{display:block;font:700 13px Inter,sans-serif;color:var(--coral);margin-bottom:1px}
+.pg pre{background:#17181f;color:#e9ebff;border-radius:10px;padding:10px 12px;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto;margin:8px 0;white-space:pre}
+.pg code{font:13px "JetBrains Mono",ui-monospace,monospace;background:var(--sand);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+.pg pre code{background:none;padding:0;overflow-wrap:normal}
+.k{color:#9aa6ff}.st{color:#ffb4a1}.cm{color:#8d90a3}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.two>div{border:1.5px solid var(--ink);border-radius:10px;padding:9px 11px;font-size:14px}
+.two>div.on{background:var(--blue2);border-color:var(--blue)}
+.two h5{font:700 14px Inter,sans-serif;margin:0 0 3px}
+.tb{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+.tb th,.tb td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tb th{font-weight:700}
+.note{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font:600 13px Inter,sans-serif;padding:1px 8px;border-radius:999px;background:var(--blue2);color:#1b29c4;white-space:nowrap}
+.tag.c{background:var(--coral2);color:#b5321a}
+@container (max-width:420px){.two{grid-template-columns:minmax(0,1fr)}.pg .sc{padding:22px 20px 46px}}
+/* illustration pages */
+.il .sc{display:flex;flex-direction:column;gap:10px;padding-bottom:42px}
+.il .fig{flex:1;min-height:300px;display:flex;align-items:center;justify-content:center}
+.il .fig>svg{width:100%;height:100%;max-height:640px;overflow:visible}
+.cap{font-size:14px;color:var(--mute);margin:0}
+.pg svg{font-family:Inter,system-ui,sans-serif;font-size:15px;fill:var(--ink)}
+.pg svg .m{font-family:"JetBrains Mono",ui-monospace,monospace}
+.b6{font-weight:600}.b7{font-weight:700}.f13{font-size:13px}.f14{font-size:14px}.f17{font-size:17px}.f20{font-size:20px}
+.wh{fill:#fff}.mu{fill:var(--mute)}.bl{fill:var(--blue)}.co{fill:var(--coral)}.mid{text-anchor:middle}.end{text-anchor:end}
+.ln{fill:none;stroke:var(--ink);stroke-width:1.5}.lb{fill:none;stroke:var(--blue);stroke-width:2.5}.lc{fill:none;stroke:var(--coral);stroke-width:2.5}.lm{fill:none;stroke:#b9b2a3;stroke-width:1.5}.dsh{stroke-dasharray:5 5}
+/* motion, only on the open pages */
+.ai,.grow,.pulse,.drop,.sway,.spin,.drip{transform-box:fill-box;transform-origin:center}
+.grow{transform-origin:left center}.sway{transform-origin:bottom center}
+.dr{stroke-dasharray:1}
+.cy{opacity:0}.cy.rest{opacity:1}
+.nz{opacity:0}
+.live .ai{animation:ai var(--t,9s) var(--d,0s) infinite both}
+.live .dr{animation:dr var(--t,9s) var(--d,0s) infinite both}
+.live .cy2{animation:cy2 var(--t,6s) var(--d,0s) infinite both}
+.live .cy3{animation:cy3 var(--t,9s) var(--d,0s) infinite both}
+.live .cy4{animation:cy4 var(--t,8s) var(--d,0s) infinite both}
+.live .grow{animation:grow var(--t,7s) var(--d,0s) infinite both}
+.live .pulse{animation:pulse 2.4s var(--d,0s) infinite}
+.live .plo{animation:plo 2.2s var(--d,0s) infinite}
+.live .drop{animation:drop var(--t,9s) var(--d,0s) infinite both}
+.live .nz{animation:nz 7s var(--d,0s) infinite both}
+.live .blink{animation:blink 1s steps(1) infinite}
+.live .sway{animation:sway 4s var(--d,0s) ease-in-out infinite}
+.live .spin{animation:spin var(--t,18s) linear infinite}
+.live .drip{animation:drip 1.5s var(--d,0s) linear infinite}
+@keyframes ai{0%{opacity:0;transform:translateY(8px)}6%,90%{opacity:1;transform:none}97%,100%{opacity:0;transform:none}}
+@keyframes dr{0%{stroke-dashoffset:1}25%,92%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes cy2{0%{opacity:0}4%,46%{opacity:1}50%,100%{opacity:0}}
+@keyframes cy3{0%{opacity:0}3%,30%{opacity:1}33%,100%{opacity:0}}
+@keyframes cy4{0%{opacity:0}3%,22%{opacity:1}25%,100%{opacity:0}}
+@keyframes grow{0%{transform:scaleX(0)}35%,100%{transform:scaleX(1)}}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@keyframes plo{0%,100%{opacity:.2}50%{opacity:1}}
+@keyframes drop{0%{opacity:0;transform:translateY(-36px)}10%,92%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes nz{0%,12%{opacity:.92}55%,88%{opacity:0}100%{opacity:.92}}
+@keyframes blink{50%{opacity:0}}
+@keyframes sway{50%{transform:rotate(2.5deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes drip{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(46px);opacity:0}}
+</style>
+
+<style>
+/* cover and back cover */
+.cover,.back{background:var(--blue);color:#fff}
+.cover::before,.back::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.13) 1px,transparent 1.6px) 0 0/16px 16px;pointer-events:none}
+.cover .sc,.back .sc{display:flex;flex-direction:column;padding:38px 34px 40px}
+.cvk{font:600 13px Inter,sans-serif;color:#cdd3ff;margin:0 0 14px}
+.cover h1{font:700 clamp(36px,11cqw,54px)/1 Spectral,Georgia,serif;letter-spacing:-.02em;margin:0 0 12px}
+.cvs{font-size:17px;color:#e8eaff;margin:0;max-width:26ch}
+.cover svg{flex:1;min-height:200px;width:100%;margin:16px 0;overflow:visible}
+.cvf{font-size:14px;color:#cdd3ff;margin:0;border-top:1px solid rgba(255,255,255,.35);padding-top:12px}
+.back h2{font:600 clamp(26px,7.5cqw,34px)/1.06 Spectral,Georgia,serif;margin:0 0 14px;color:#fff}
+.back ol{margin:0;padding-left:22px;font-size:15px;color:#eef0ff}.back li{margin:5px 0}
+.back li b{color:#fff}
+.back .cvf{margin-top:auto}
+</style>
+
+<div class="app">
+<header class="top">
+<p class="brand">GenAI App Playbook</p>
+<label class="sel"><span class="sr" hidden>Jump to</span><select id="toc" aria-label="Jump to chapter"></select></label>
+<span class="count" id="count">Cover</span>
+</header>
+<main id="stage" aria-label="Book"><div id="book" class="two"></div></main>
+<footer class="bar">
+<button id="prev" aria-label="Previous page">← Back</button>
+<div class="track" aria-hidden="true"><i id="prog"></i></div>
+<button id="next" class="go" aria-label="Next page">Next →</button>
+</footer>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#17181f"/></marker>
+<marker id="ahb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a3cff"/></marker>
+<marker id="ahc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff5b3a"/></marker>
+<marker id="ahw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffffff"/></marker>
+<radialGradient id="gs" cx=".35" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#d9deff"/><stop offset="1" stop-color="#8e9bff"/></radialGradient>
+<ellipse id="egg" rx="7.5" ry="10" fill="#fff" stroke="#17181f" stroke-width="1.3"/>
+<g id="nest"><path d="M-13,-3 Q0,14 13,-3 Z" fill="#ff5b3a" stroke="#17181f" stroke-width="1.2"/><path d="M-9,1.5 h18 M-6,5.5 h12" stroke="#17181f" stroke-width=".9"/></g>
+<g id="apple"><circle r="8.5" fill="#ff5b3a" stroke="#17181f" stroke-width="1.1"/><path d="M0,-8 q1,-5 4,-6" fill="none" stroke="#17181f" stroke-width="1.3"/><ellipse cx="-3" cy="-3" rx="2" ry="3" fill="#fff" opacity=".55"/></g>
+<g id="doc"><rect x="-9" y="-11" width="18" height="22" rx="2" fill="#fff" stroke="#17181f" stroke-width="1.3"/><path d="M-5,-5 h10 M-5,-1 h10 M-5,3 h7" stroke="#2a3cff" stroke-width="1.4"/></g>
+</defs>
+</svg>
+
+<div id="src">
+
+<!-- ============ COVER ============ -->
+<section class="pg cover" data-ch="cover"><div class="sc">
+<p class="cvk">Study playbook · IBM RAG and Agentic AI certificate, course 1</p>
+<h1>The GenAI App Playbook</h1>
+<p class="cvs">Prompts, LangChain and Flask, explained in moving pictures</p>
+<svg viewBox="0 0 380 260" role="img" aria-label="A prompt flows into a model, which produces text, images, code and sound">
+<rect x="0" y="18" width="176" height="38" rx="19" fill="#17181f"/>
+<text x="16" y="42" class="m f13 wh">› haiku about rain</text>
+<path id="cvp0" d="M176,37 C200,37 190,96 200,104" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-dasharray="4 5"/>
+<circle r="5" fill="#ff5b3a"><animateMotion dur="2.6s" repeatCount="indefinite" path="M176,37 C200,37 190,96 200,104"/></circle>
+<g stroke="#fff" stroke-opacity=".5" stroke-width="2" fill="none">
+<path d="M248,130 C280,120 280,44 306,42"/><path d="M250,138 C284,134 286,104 306,104"/><path d="M250,146 C284,150 286,170 306,170"/><path d="M246,154 C280,170 280,226 306,228"/>
+</g>
+<g fill="#fff">
+<circle r="4"><animateMotion dur="2.6s" begin="1.2s" repeatCount="indefinite" path="M248,130 C280,120 280,44 306,42"/></circle>
+<circle r="4"><animateMotion dur="2.6s" begin="1.5s" repeatCount="indefinite" path="M250,138 C284,134 286,104 306,104"/></circle>
+<circle r="4"><animateMotion dur="2.6s" begin="1.8s" repeatCount="indefinite" path="M250,146 C284,150 286,170 306,170"/></circle>
+<circle r="4"><animateMotion dur="2.6s" begin="2.1s" repeatCount="indefinite" path="M246,154 C280,170 280,226 306,228"/></circle>
+</g>
+<circle cx="205" cy="142" r="46" fill="url(#gs)"/>
+<g fill="none" stroke="#fff" stroke-width="1.6" stroke-opacity=".7"><ellipse class="spin" cx="205" cy="142" rx="72" ry="17"/><g transform="rotate(60 205 142)"><ellipse class="spin" style="--t:26s" cx="205" cy="142" rx="72" ry="17"/></g><g transform="rotate(-60 205 142)"><ellipse class="spin" style="--t:22s" cx="205" cy="142" rx="72" ry="17"/></g></g>
+<text x="205" y="147" class="mid b7 f14" fill="#1b29c4">model</text>
+<rect x="308" y="24" width="64" height="38" rx="6" fill="#fff"/><path d="M318,36 h44 M318,44 h44 M318,52 h28" stroke="#2a3cff" stroke-width="2.4"/>
+<rect x="308" y="84" width="64" height="42" rx="6" fill="#ffe3db"/><circle cx="355" cy="97" r="7" fill="#ff5b3a"/><path d="M308,126 l20,-18 14,10 12,-8 18,16 z" fill="#2a3cff"/>
+<rect x="308" y="152" width="64" height="38" rx="6" fill="#17181f"/><text x="340" y="177" class="mid m f17 wh">&lt;/&gt;</text>
+<path d="M308,228 q6,-16 12,0 t12,0 t12,0 t12,0 t12,0" fill="none" stroke="#ff5b3a" stroke-width="3" stroke-linecap="round"/>
+</svg>
+<p class="cvf">21 chapters, from “what is generative AI” to a working Flask app, plus a first look at RAG and agents.</p>
+</div></section>
+
+<!-- ============ INSIDE COVER ============ -->
+<section class="pg tx"><div class="sc">
+<p class="kick">Before you start</p>
+<h2>How this playbook works</h2>
+<p class="lead">Each chapter is one spread. The left page shows the idea as a moving picture. The right page explains it with an example and ends with the one line to remember.</p>
+<h4>Turning pages</h4>
+<ul><li><b>Next</b> and <b>Back</b> below the book, or the ← → keys</li><li>Click a page’s folded corner, or swipe on a phone</li><li>Jump anywhere with the chapter menu at the top</li><li>Some pages are interactive: try the buttons, sliders and inputs</li></ul>
+<h4>Where this course sits</h4>
+<table class="tb"><tbody>
+<tr><td><span class="tag c">You are here</span></td><td><b>1. Develop Generative AI Applications</b>: prompts, LangChain, Flask</td></tr>
+<tr><td class="note">Next</td><td>2. RAG applications · 3. Vector databases · 4. Advanced retrievers (FAISS)</td></tr>
+<tr><td class="note">Then</td><td>5. Multimodal AI · 6. AI agents · 7. LangChain and LangGraph · 8. CrewAI, AG2 and BeeAI</td></tr>
+</tbody></table>
+<p class="note">Built from the 21 transcripts and readings of <i>Develop Generative AI Applications: Get Started</i>. Chapters 19 and 20 are extras that preview the next courses.</p>
+</div></section>
+
+<!-- ============ CONTENTS ============ -->
+<section class="pg tx toc"><div class="sc">
+<style>.toc ol{list-style:none;padding:0;margin:0 0 6px}.toc li{margin:0}.toc button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;width:100%;padding:5px 4px;border-bottom:1px dotted #cfc7b6;cursor:pointer;font-size:14.5px}.toc button:hover{background:var(--sand)}.toc button:focus-visible{outline:2px solid var(--coral)}.toc .n{color:var(--blue);font-weight:700}.toc .p{color:var(--mute);font-variant-numeric:tabular-nums}.toc h4{margin:12px 0 2px;font:600 17px Spectral,Georgia,serif}</style>
+<p class="kick">Contents</p>
+<h2>What’s inside</h2>
+<h4>Part 1 · Foundations</h4>
+<ol>
+<li><button data-go="3"><span class="n">1</span><span>Generative vs discriminative AI</span><span class="p">3</span></button></li>
+<li><button data-go="5"><span class="n">2</span><span>The engines behind generative AI</span><span class="p">5</span></button></li>
+<li><button data-go="7"><span class="n">3</span><span>Foundation models: one model, many jobs</span><span class="p">7</span></button></li>
+<li><button data-go="9"><span class="n">4</span><span>NLP: from words to structure</span><span class="p">9</span></button></li>
+<li><button data-go="11"><span class="n">5</span><span>Anatomy of a good prompt</span><span class="p">11</span></button></li>
+<li><button data-go="13"><span class="n">6</span><span>In-context learning</span><span class="p">13</span></button></li>
+<li><button data-go="15"><span class="n">7</span><span>Chain of thought and self-consistency</span><span class="p">15</span></button></li>
+<li><button data-go="17"><span class="n">8</span><span>Prompt templates</span><span class="p">17</span></button></li>
+</ol>
+<h4>Part 2 · LangChain</h4>
+<ol>
+<li><button data-go="19"><span class="n">9</span><span>Why LangChain</span><span class="p">19</span></button></li>
+<li><button data-go="21"><span class="n">10</span><span>Models and chat messages</span><span class="p">21</span></button></li>
+<li><button data-go="23"><span class="n">11</span><span>Examples in, structure out</span><span class="p">23</span></button></li>
+<li><button data-go="25"><span class="n">12</span><span>LCEL: the pipe</span><span class="p">25</span></button></li>
+<li><button data-go="27"><span class="n">13</span><span>Chains and memory</span><span class="p">27</span></button></li>
+<li><button data-go="29"><span class="n">14</span><span>Agents</span><span class="p">29</span></button></li>
+</ol>
+<h4>Part 3 · Build the app</h4>
+<ol>
+<li><button data-go="31"><span class="n">15</span><span>Choosing the right model</span><span class="p">31</span></button></li>
+<li><button data-go="33"><span class="n">16</span><span>From idea to production</span><span class="p">33</span></button></li>
+<li><button data-go="35"><span class="n">17</span><span>Flask in one spread</span><span class="p">35</span></button></li>
+<li><button data-go="37"><span class="n">18</span><span>Build it: a GenAI web app</span><span class="p">37</span></button></li>
+</ol>
+<h4>Part 4 · What comes next</h4>
+<ol>
+<li><button data-go="39"><span class="n">19</span><span>RAG: look it up first</span><span class="p">39</span></button></li>
+<li><button data-go="41"><span class="n">20</span><span>Agents working together</span><span class="p">41</span></button></li>
+<li><button data-go="43"><span class="n">21</span><span>Check yourself and glossary</span><span class="p">43</span></button></li>
+</ol>
+</div></section>
+
+<!-- ============ CH 1 ============ -->
+<section class="pg il" data-ch="1"><div class="sc">
+<div><p class="kick">Chapter 1 · Foundations</p><h3>Sort it, or make it?</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="Discriminative AI draws a line between eggs and nests; generative AI draws a new nest with three eggs">
+<text x="0" y="16" class="b7">Discriminative: which side of the line?</text>
+<rect x="0" y="26" width="380" height="170" rx="14" fill="var(--sand)"/>
+<text x="16" y="50" class="f14 mu">eggs</text><text x="364" y="50" class="f14 mu end">nests</text>
+<use href="#egg" x="44" y="78"/><use href="#egg" x="84" y="112"/><use href="#egg" x="38" y="150"/><use href="#egg" x="112" y="70"/><use href="#egg" x="128" y="150"/><use href="#egg" x="74" y="178"/><use href="#egg" x="160" y="104"/>
+<use href="#nest" x="262" y="78"/><use href="#nest" x="306" y="110"/><use href="#nest" x="340" y="160"/><use href="#nest" x="250" y="148"/><use href="#nest" x="296" y="178"/><use href="#nest" x="344" y="76"/>
+<path class="lb dr" pathLength="1" d="M214,32 C180,90 248,128 206,192" stroke-width="3"/>
+<g class="ai" style="--d:2s"><use href="#egg" x="176" y="164"/><circle cx="176" cy="164" r="17" class="lc dsh" stroke-width="2"/><text x="150" y="192" class="f13 b7 co end">new → egg</text></g>
+<text x="0" y="226" class="b7">Generative: make something new</text>
+<rect x="0" y="240" width="170" height="60" rx="12" fill="var(--blue)"/>
+<text x="14" y="265" class="wh f14 b6">“Draw a nest with</text><text x="14" y="285" class="wh f14 b6">three eggs in it.”</text>
+<path d="M176,270 H204" class="ln" marker-end="url(#ah)"/>
+<rect x="210" y="236" width="170" height="174" rx="12" fill="#fff" stroke="var(--line)" stroke-width="1.5"/>
+<g class="ai" style="--d:.4s"><path d="M236,352 Q295,418 354,352 Z" fill="var(--coral)" stroke="var(--ink)" stroke-width="2"/><path d="M246,364 h98 M258,378 h74 M272,390 h46" stroke="var(--ink)" stroke-width="1.2"/></g>
+<ellipse class="ai" style="--d:1s" cx="274" cy="334" rx="14" ry="18" fill="#fff" stroke="var(--ink)" stroke-width="2"/>
+<ellipse class="ai" style="--d:1.4s" cx="296" cy="326" rx="14" ry="18" fill="#fff" stroke="var(--ink)" stroke-width="2"/>
+<ellipse class="ai" style="--d:1.8s" cx="318" cy="336" rx="14" ry="18" fill="#fff" stroke="var(--ink)" stroke-width="2"/>
+<g class="ai" style="--d:2.4s" fill="var(--blue)"><path d="M240,262 l3,8 8,3 -8,3 -3,8 -3,-8 -8,-3 8,-3z"/><path d="M356,286 l2,6 6,2 -6,2 -2,6 -2,-6 -6,-2 6,-2z" fill="var(--coral)"/></g>
+<g class="f14"><g class="ai" style="--d:.6s"><rect x="0" y="314" width="150" height="28" rx="14" fill="var(--blue2)"/><text x="14" y="333">text → text</text></g>
+<g class="ai" style="--d:1s"><rect x="0" y="348" width="150" height="28" rx="14" fill="var(--blue2)"/><text x="14" y="367">text → image</text></g>
+<g class="ai" style="--d:1.4s"><rect x="0" y="382" width="150" height="28" rx="14" fill="var(--blue2)"/><text x="14" y="401">image → video</text></g></g>
+</svg></div>
+<p class="cap">The course’s own example: “nest or egg?” is a sorting question. “Draw a nest with three eggs” is a making question.</p>
+</div></section>
+
+<section class="pg tx" data-ch="1"><div class="sc">
+<p class="kick">Chapter 1 · Foundations</p>
+<h2>Generative vs discriminative AI</h2>
+<p class="lead">All AI learns from existing data, which is called <b>training</b>. The difference is what a model does with what it learned: sort things, or make new things.</p>
+<div class="two"><div><h5>Discriminative AI</h5>Learns the boundary between labelled classes, then says which side a new item falls on. Great at classification, like spam vs not spam. It can’t create content.</div><div class="on"><h5>Generative AI</h5>Learns the underlying pattern of the training data, then produces new examples of it, starting from a prompt.</div></div>
+<h4>What generative AI can produce</h4>
+<p>Text, images, audio, video, code and data. The output can be in the same form as the prompt (text → text) or a different one (text → image, image → video).</p>
+<div class="eg"><b>Example</b>Discriminative: “Is this image a drawing of a nest or an egg?”<br>Generative: “Draw an image of a nest with three eggs in it.”</div>
+<h4>Under the hood</h4>
+<p>Both are built with <b>deep learning</b>: artificial neural networks of small units called neurons, loosely modelled on the brain and trained on huge datasets.</p>
+<p class="tk"><span>In one line</span>Discriminative AI copies our analytical skills; generative AI copies our creative ones.</p>
+</div></section>
+
+<!-- ============ CH 2 ============ -->
+<section class="pg il" data-ch="2"><div class="sc">
+<div><p class="kick">Chapter 2 · Foundations</p><h3>Four engines of creativity</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="GAN, VAE, transformer and diffusion models, with a timeline from the 1950s to 2018">
+<g><rect x="0" y="0" width="182" height="172" rx="12" fill="var(--sand)"/><text x="12" y="24" class="b7">GAN</text>
+<rect x="14" y="58" width="54" height="54" rx="9" fill="var(--blue)"/><text x="41" y="91" class="mid wh b7 f20">G</text>
+<rect x="114" y="58" width="54" height="54" rx="9" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/><text x="141" y="91" class="mid b7 f20">D</text>
+<g><rect x="-8" y="-10" width="16" height="20" rx="2" fill="var(--coral)" stroke="var(--ink)"/><animateMotion dur="2.4s" repeatCount="indefinite" path="M74,85 L106,85"/></g>
+<text x="141" y="50" class="mid co b7 cy cy2 rest" style="--t:4.8s">fake!</text><text x="141" y="50" class="mid bl b7 cy cy2" style="--t:4.8s;--d:2.4s">real?</text>
+<text x="41" y="132" class="mid f13 mu">makes fakes</text><text x="141" y="132" class="mid f13 mu">spots fakes</text>
+<text x="12" y="158" class="f13">they compete → realism</text></g>
+<g><rect x="198" y="0" width="182" height="172" rx="12" fill="var(--sand)"/><text x="210" y="24" class="b7">VAE</text>
+<path d="M212,52 L268,76 V98 L212,122 Z" fill="var(--blue2)" stroke="var(--blue)" stroke-width="1.5"/>
+<circle cx="289" cy="87" r="12" fill="var(--coral)"/><text x="289" y="92" class="mid wh b7 f14">z</text>
+<path d="M310,76 L366,52 V122 L310,98 Z" fill="var(--blue2)" stroke="var(--blue)" stroke-width="1.5"/>
+<g fill="var(--blue)"><circle r="3.5"><animateMotion dur="2.2s" repeatCount="indefinite" path="M216,70 L289,87 L362,62"/></circle><circle r="3.5"><animateMotion dur="2.2s" begin=".7s" repeatCount="indefinite" path="M216,104 L289,87 L362,112"/></circle><circle r="3.5"><animateMotion dur="2.2s" begin="1.4s" repeatCount="indefinite" path="M216,87 L289,87 L362,87"/></circle></g>
+<text x="240" y="140" class="mid f13 mu">encode</text><text x="338" y="140" class="mid f13 mu">decode</text>
+<text x="210" y="160" class="f13">compress → rebuild</text></g>
+<g><rect x="0" y="186" width="182" height="172" rx="12" fill="var(--sand)"/><text x="12" y="210" class="b7">Transformer</text>
+<g class="lb" stroke-width="2"><path class="plo" d="M91,282 Q56,222 22,282"/><path class="plo" style="--d:.4s" d="M91,282 Q74,246 56,282"/><path class="plo" style="--d:.8s" d="M91,282 Q108,246 126,282"/><path class="plo" style="--d:1.2s" d="M91,282 Q126,214 160,282" stroke="var(--coral)"/></g>
+<g class="f13 b6"><rect x="6" y="284" width="32" height="26" rx="6" fill="#fff" stroke="var(--ink)"/><text x="22" y="302" class="mid">the</text>
+<rect x="40" y="284" width="32" height="26" rx="6" fill="#fff" stroke="var(--ink)"/><text x="56" y="302" class="mid">cat</text>
+<rect x="74" y="284" width="34" height="26" rx="6" fill="var(--blue)"/><text x="91" y="302" class="mid wh">sat</text>
+<rect x="110" y="284" width="32" height="26" rx="6" fill="#fff" stroke="var(--ink)"/><text x="126" y="302" class="mid">on</text>
+<rect x="144" y="284" width="32" height="26" rx="6" fill="#fff" stroke="var(--ink)"/><text x="160" y="302" class="mid">mat</text></g>
+<text x="12" y="342" class="f13">words attend to words</text></g>
+<g><rect x="198" y="186" width="182" height="172" rx="12" fill="var(--sand)"/><text x="210" y="210" class="b7">Diffusion</text>
+<svg x="212" y="222" width="154" height="102" viewBox="0 0 154 102"><rect width="154" height="102" fill="var(--blue2)"/><circle cx="118" cy="30" r="15" fill="var(--coral)"/><path d="M0,102 L0,70 Q40,36 78,66 T154,58 V102 Z" fill="var(--blue)"/><g id="nzg"></g></svg>
+<rect x="212" y="222" width="154" height="102" fill="none" stroke="var(--ink)" stroke-width="1.2"/>
+<text x="210" y="344" class="f13">denoise, step by step</text></g>
+<line x1="12" y1="392" x2="368" y2="392" class="ln"/>
+<g class="f13"><circle cx="30" cy="392" r="5" fill="var(--ink)"/><text x="30" y="380" class="mid b7">1950s</text><text x="30" y="412" class="mid mu">ML ideas</text>
+<circle cx="100" cy="392" r="5" fill="var(--ink)"/><text x="100" y="380" class="mid b7">1990s</text><text x="100" y="412" class="mid mu">neural nets</text>
+<circle cx="184" cy="392" r="5" fill="var(--ink)"/><text x="184" y="380" class="mid b7">2010s</text><text x="184" y="412" class="mid mu">deep learning</text>
+<circle cx="272" cy="392" r="5" fill="var(--blue)"/><text x="272" y="380" class="mid b7 bl">2014</text><text x="272" y="412" class="mid mu">GANs</text>
+<circle cx="350" cy="392" r="6" fill="var(--coral)"/><text x="350" y="380" class="mid b7 co">2018</text><text x="350" y="412" class="mid mu">GPT</text></g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="2"><div class="sc">
+<p class="kick">Chapter 2 · Foundations</p>
+<h2>The engines behind generative AI</h2>
+<p class="lead">Four model families do the creative work. They are the building blocks of generative AI.</p>
+<ul>
+<li><b>GANs</b> (2014, Ian Goodfellow): a <i>generator</i> makes fakes and a <i>discriminator</i> tries to catch them. Both improve until the fakes look real.</li>
+<li><b>VAEs</b>: squeeze data into a small summary (the latent space, “z”), then rebuild it. Nudge the summary and you get new variations.</li>
+<li><b>Transformers</b>: read a whole sequence at once and let every word pay attention to every other word. They power LLMs.</li>
+<li><b>Diffusion models</b>: learn to remove noise step by step, so they can turn pure noise into an image (Stable Diffusion, DALL-E).</li>
+</ul>
+<h4>Foundation models and LLMs</h4>
+<p><b>Foundation models</b> have broad abilities and can be adapted into specialised tools. <b>LLMs</b> are the foundation models for language: OpenAI’s GPT (2018), then GPT-3 and GPT-4, Google’s PaLM and Meta’s Llama.</p>
+<table class="tb"><tbody>
+<tr><th>Text</th><td>ChatGPT, Gemini</td></tr>
+<tr><th>Images</th><td>DALL-E 2, Midjourney, Stable Diffusion</td></tr>
+<tr><th>Video</th><td>Synthesia</td></tr>
+<tr><th>Code</th><td>Copilot, AlphaCode</td></tr>
+</tbody></table>
+<p class="tk"><span>In one line</span>GANs compete, VAEs compress, transformers attend, diffusion denoises.</p>
+</div></section>
+
+<!-- ============ CH 3 ============ -->
+<section class="pg il" data-ch="3"><div class="sc">
+<div><p class="kick">Chapter 3 · Foundations</p><h3>Guess the next word, billions of times</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="A model scores possible next words, and one foundation model serves many tasks">
+<text x="0" y="24" class="b7 f17">No use crying over spilled</text>
+<rect x="232" y="4" width="70" height="28" rx="6" fill="none" stroke="var(--blue)" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="267" y="24" class="mid b7 f17 co ai" style="--d:2.2s">milk</text>
+<g class="f14">
+<text x="0" y="68">milk</text><rect class="grow" style="--d:.2s" x="62" y="55" width="250" height="18" rx="4" fill="var(--coral)"/><text x="320" y="68" class="b7">92%</text>
+<text x="0" y="96">water</text><rect class="grow" style="--d:.35s" x="62" y="83" width="14" height="18" rx="4" fill="var(--blue)"/><text x="84" y="96" class="mu">4%</text>
+<text x="0" y="124">coffee</text><rect class="grow" style="--d:.5s" x="62" y="111" width="8" height="18" rx="4" fill="var(--blue)"/><text x="78" y="124" class="mu">2%</text>
+<text x="0" y="152">tea</text><rect class="grow" style="--d:.65s" x="62" y="139" width="4" height="18" rx="2" fill="var(--blue)"/><text x="74" y="152" class="mu">1%</text>
+</g>
+<text x="0" y="180" class="f13 mu">Illustrative scores. The model rates every possible next word.</text>
+<line x1="0" y1="196" x2="380" y2="196" class="lm"/>
+<text x="0" y="222" class="b7">Before</text><text x="150" y="222" class="b7">Now</text>
+<g class="f13">
+<rect x="0" y="236" width="122" height="34" rx="8" fill="var(--sand)"/><text x="10" y="258">spam model</text>
+<rect x="0" y="278" width="122" height="34" rx="8" fill="var(--sand)"/><text x="10" y="300">sentiment model</text>
+<rect x="0" y="320" width="122" height="34" rx="8" fill="var(--sand)"/><text x="10" y="342">translation model</text>
+<rect x="0" y="362" width="122" height="34" rx="8" fill="var(--sand)"/><text x="10" y="384">summary model</text>
+</g>
+<g id="fmblock"></g>
+<text x="196" y="412" class="mid b7 f14">one foundation model</text>
+<g class="lb" stroke-width="2">
+<path class="dr" style="--d:.8s" pathLength="1" d="M246,300 C270,284 270,242 292,242"/><path class="dr" style="--d:1s" pathLength="1" d="M246,312 C272,304 272,278 292,278"/><path class="dr" style="--d:1.2s" pathLength="1" d="M246,324 C272,322 272,314 292,314"/><path class="dr" style="--d:1.4s" pathLength="1" d="M246,336 C272,338 270,350 292,350"/><path class="dr" style="--d:1.6s" pathLength="1" d="M246,348 C270,356 268,386 292,386"/>
+</g>
+<g class="f14 b6">
+<g class="ai" style="--d:1s"><rect x="294" y="229" width="86" height="27" rx="13" fill="var(--blue2)"/><text x="337" y="247" class="mid">summarise</text></g>
+<g class="ai" style="--d:1.2s"><rect x="294" y="265" width="86" height="27" rx="13" fill="var(--blue2)"/><text x="337" y="283" class="mid">classify</text></g>
+<g class="ai" style="--d:1.4s"><rect x="294" y="301" width="86" height="27" rx="13" fill="var(--blue2)"/><text x="337" y="319" class="mid">translate</text></g>
+<g class="ai" style="--d:1.6s"><rect x="294" y="337" width="86" height="27" rx="13" fill="var(--blue2)"/><text x="337" y="355" class="mid">chat</text></g>
+<g class="ai" style="--d:1.8s"><rect x="294" y="373" width="86" height="27" rx="13" fill="var(--coral2)"/><text x="337" y="391" class="mid">write code</text></g>
+</g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="3"><div class="sc">
+<p class="kick">Chapter 3 · Foundations</p>
+<h2>Foundation models: one model, many jobs</h2>
+<p class="lead">The old way trained one small model per task. The new way pre-trains one huge model on terabytes of unlabelled text, then reuses it for almost everything.</p>
+<h4>How it learns</h4>
+<p>It predicts the next word: “No use crying over spilled…” → <b>milk</b>. Doing that across billions of sentences teaches grammar, facts and patterns. Because it <i>generates</i> the next word, it belongs to generative AI.</p>
+<h4>Two ways to point it at a task</h4>
+<div class="two"><div><h5>Tuning</h5>Add a small amount of labelled data and update the model’s parameters, for example for classification or named entity recognition.</div><div class="on"><h5>Prompting</h5>No new training. Ask: “Is this sentence positive or negative?” The natural next word is the answer.</div></div>
+<table class="tb"><thead><tr><th>Advantages</th><th>Disadvantages</th></tr></thead><tbody>
+<tr><td><b>Performance:</b> has seen so much data it beats models trained on a few examples</td><td><b>Compute cost:</b> expensive to train, and running a model with billions of parameters can take several GPUs</td></tr>
+<tr><td><b>Productivity:</b> needs far less labelled data</td><td><b>Trust:</b> scraped web data may hold bias or toxic text, and training sets are often undisclosed</td></tr>
+</tbody></table>
+<p class="note">Beyond language: vision (DALL-E 2), code (Copilot), chemistry (IBM’s MoLFormer) and climate (geospatial models).</p>
+<p class="tk"><span>In one line</span>Pre-train once on everything, then tune or prompt for each job.</p>
+</div></section>
+
+<!-- ============ CH 4 ============ -->
+<section class="pg il" data-ch="4"><div class="sc">
+<div><p class="kick">Chapter 4 · Foundations</p><h3>From what we say to what code can use</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="A sentence is split into tokens, tagged, entities found, and turned into JSON">
+<rect x="0" y="0" width="380" height="40" rx="10" fill="var(--ink)"/>
+<text x="190" y="26" class="mid wh f14 b6">“Add eggs and milk to my shopping list”</text>
+<path d="M190,44 V64" class="ln" marker-end="url(#ah)"/><text x="200" y="59" class="f13 mu">tokenise</text>
+<g class="f14 b6">
+<g class="ai" style="--d:.2s"><rect x="82" y="70" width="44" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="104" y="90" class="mid">Add</text></g>
+<g class="ai" style="--d:.35s"><rect x="134" y="70" width="52" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="160" y="90" class="mid">eggs</text></g>
+<g class="ai" style="--d:.5s"><rect x="194" y="70" width="44" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="216" y="90" class="mid">and</text></g>
+<g class="ai" style="--d:.65s"><rect x="246" y="70" width="52" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="272" y="90" class="mid">milk</text></g>
+<g class="ai" style="--d:.8s"><rect x="74" y="130" width="35" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="91" y="150" class="mid">to</text></g>
+<g class="ai" style="--d:.95s"><rect x="117" y="130" width="35" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="134" y="150" class="mid">my</text></g>
+<g class="ai" style="--d:1.1s"><rect x="160" y="130" width="86" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="203" y="150" class="mid">shopping</text></g>
+<g class="ai" style="--d:1.25s"><rect x="254" y="130" width="52" height="30" rx="6" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="280" y="150" class="mid">list</text></g>
+</g>
+<g class="f13 mu ai" style="--d:1.6s"><text x="104" y="116" class="mid">verb</text><text x="160" y="116" class="mid">noun</text><text x="216" y="116" class="mid">conj</text><text x="272" y="116" class="mid">noun</text><text x="91" y="176" class="mid">prep</text><text x="134" y="176" class="mid">pron</text><text x="203" y="176" class="mid">noun</text><text x="280" y="176" class="mid">noun</text></g>
+<g class="ai" style="--d:2.2s"><rect x="131" y="67" width="58" height="36" rx="8" class="lc"/><rect x="243" y="67" width="58" height="36" rx="8" class="lc"/><rect x="157" y="127" width="152" height="36" rx="8" class="lb"/>
+<rect x="96" y="188" width="12" height="12" rx="3" fill="var(--coral)"/><text x="114" y="199" class="f13">entity: item</text><rect x="210" y="188" width="12" height="12" rx="3" fill="var(--blue)"/><text x="228" y="199" class="f13">entity: list</text></g>
+<path d="M190,208 V230" class="ln" marker-end="url(#ah)"/><text x="200" y="224" class="f13 mu">NLU: understand</text>
+<g class="ai" style="--d:2.8s"><rect x="40" y="236" width="300" height="104" rx="10" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<g class="m f14"><text x="56" y="262">{</text><text x="74" y="284"><tspan class="bl">"list"</tspan>: <tspan class="co">"shopping"</tspan>,</text><text x="74" y="306"><tspan class="bl">"items"</tspan>: [<tspan class="co">"eggs"</tspan>, <tspan class="co">"milk"</tspan>]</text><text x="56" y="328">}</text></g></g>
+<path d="M344,322 C380,300 382,70 366,46" class="lb dsh" stroke-width="2" marker-end="url(#ahb)"/>
+<text x="352" y="200" class="f13 bl b6" transform="rotate(90 352 200)" text-anchor="middle">NLG: generate</text>
+<line x1="0" y1="354" x2="380" y2="354" class="lm"/>
+<g class="f14"><text x="0" y="380"><tspan class="b7">Stem</tspan>  running, runs, ran → <tspan class="b7 bl">run</tspan></text>
+<text x="0" y="406"><tspan class="b7">Lemma</tspan>  better → <tspan class="b7 co">good</tspan>  <tspan class="mu">(stemming gives “bet”)</tspan></text></g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="4"><div class="sc">
+<p class="kick">Chapter 4 · Foundations</p>
+<h2>NLP: from words to structure</h2>
+<p class="lead">People speak in unstructured text; programs need structure. Natural language processing translates between the two.</p>
+<div class="two"><div><h5>NLU</h5>Natural language <b>understanding</b>: unstructured → structured.</div><div><h5>NLG</h5>Natural language <b>generation</b>: structured → unstructured.</div></div>
+<h4>A bag of tools, not one algorithm</h4>
+<ol>
+<li><b>Tokenisation</b>: split text into chunks. “Add eggs and milk to my shopping list” → 8 tokens.</li>
+<li><b>Stemming</b>: chop to the stem. running, runs, ran → run.</li>
+<li><b>Lemmatisation</b>: find the dictionary root. better → good. Use it where stemming fails, like university vs universal.</li>
+<li><b>Part-of-speech tagging</b>: “make dinner” (verb) vs “what make is your laptop?” (noun).</li>
+<li><b>Named entity recognition</b>: Arizona → US state; Ralph → person’s name.</li>
+</ol>
+<h4>Where it’s used</h4>
+<p><b>Translation</b> (context matters: word-by-word turned “the spirit is willing, but the flesh is weak” into “the vodka is good, but the meat is rotten”), <b>virtual assistants and chatbots</b>, <b>sentiment analysis</b>, and <b>spam detection</b> (overused words, poor grammar, fake urgency).</p>
+<p class="tk"><span>In one line</span>NLP turns what people say into data a program can act on, and back again.</p>
+</div></section>
+
+<!-- ============ CH 5 ============ -->
+<section class="pg il" data-ch="5"><div class="sc">
+<div><p class="kick">Chapter 5 · Foundations</p><h3>Four parts of a prompt</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="A prompt card built from instruction, context, input data and output indicator, answered with Positive">
+<rect x="16" y="14" width="360" height="300" rx="14" fill="var(--sand)"/>
+<rect x="6" y="4" width="360" height="300" rx="14" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<g class="ai" style="--d:.2s"><rect x="20" y="18" width="332" height="62" rx="9" fill="var(--blue2)"/><rect x="20" y="18" width="6" height="62" rx="3" fill="var(--blue)"/><text x="36" y="36" class="f13 b7 bl">Instruction</text><text x="36" y="56" class="f14">Classify the following customer review</text><text x="36" y="73" class="f14">as neutral, negative or positive.</text></g>
+<g class="ai" style="--d:.8s"><rect x="20" y="88" width="332" height="62" rx="9" fill="var(--sand)"/><rect x="20" y="88" width="6" height="62" rx="3" fill="#b39d74"/><text x="36" y="106" class="f13 b7" fill="#7a6745">Context</text><text x="36" y="126" class="f14">This review is feedback for a recently</text><text x="36" y="143" class="f14">launched product.</text></g>
+<g class="ai" style="--d:1.4s"><rect x="20" y="158" width="332" height="62" rx="9" fill="var(--coral2)"/><rect x="20" y="158" width="6" height="62" rx="3" fill="var(--coral)"/><text x="36" y="176" class="f13 b7 co">Input data</text><text x="36" y="196" class="f14">“The product arrived late, but the</text><text x="36" y="213" class="f14">quality exceeded my expectations.”</text></g>
+<g class="ai" style="--d:2s"><rect x="20" y="228" width="332" height="62" rx="9" fill="#fff" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="36" y="246" class="f13 b7">Output indicator</text><text x="36" y="274" class="f17 b6">Sentiment:</text><rect class="blink" x="128" y="260" width="9" height="20" fill="var(--ink)"/></g>
+<path d="M190,318 V338" class="ln" marker-end="url(#ah)"/>
+<text x="200" y="333" class="f13 mu">the model completes it</text>
+<g class="ai" style="--d:3.2s"><rect x="110" y="344" width="160" height="48" rx="24" fill="var(--coral)"/><text x="190" y="375" class="mid wh b7 f20">Positive</text></g>
+<text x="190" y="414" class="mid f13 mu">late delivery, but quality wins</text>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="5"><div class="sc">
+<p class="kick">Chapter 5 · Foundations</p>
+<h2>Anatomy of a good prompt</h2>
+<p class="lead">A prompt is the instruction you give an LLM. Garbage in, garbage out: the quality of the prompt sets the quality of the answer.</p>
+<table class="tb"><tbody>
+<tr><td><span class="tag">Instruction</span></td><td>What to do. Clear and specific.</td></tr>
+<tr><td><span class="tag" style="background:var(--sand);color:#7a6745">Context</span></td><td>Background that shapes the answer.</td></tr>
+<tr><td><span class="tag c">Input data</span></td><td>The thing to work on.</td></tr>
+<tr><td><span class="tag" style="background:#fff;border:1px dashed #17181f;color:#17181f">Output indicator</span></td><td>Where, and in what shape, the answer goes.</td></tr>
+</tbody></table>
+<h4>Why prompt engineering matters</h4>
+<ul><li>More accurate, effective answers</li><li>Responses that fit the context</li><li>Fewer misunderstandings, so users get what they expect</li><li>No need for constant fine-tuning: the model adapts in context</li></ul>
+<div class="eg"><b>Open vs precise</b>“The wind is” → “blowing gently through the trees, whispering secrets and stories to anyone who cares to listen.” An open prompt invites creativity; a structured one like the card on the left gets a one-word, usable answer.</div>
+<p class="tk"><span>In one line</span>Say what to do, give the background, hand over the data, show where the answer goes.</p>
+</div></section>
+
+<!-- ============ CH 6 ============ -->
+<section class="pg il" data-ch="6"><div class="sc">
+<style>
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.pcard{border:1.5px solid var(--ink);border-radius:14px;background:#fff;padding:12px 14px;box-shadow:8px 8px 0 var(--sand);font-size:14.5px;display:grid;gap:7px}
+.pcard .ins{font-weight:600;color:var(--blue)}
+.pcard .ex{display:flex;justify-content:space-between;gap:10px;background:var(--blue2);border-radius:8px;padding:6px 9px;animation:fadeIn .45s both}
+.pcard .ex b{color:#1b29c4;white-space:nowrap}
+.pcard[data-n="0"] .ex,.pcard[data-n="1"] .e2,.pcard[data-n="1"] .e3{display:none}
+.pcard .q{display:flex;justify-content:space-between;gap:10px;background:var(--coral2);border-radius:8px;padding:6px 9px}
+.pcard .q i{display:inline-block;width:8px;height:17px;background:var(--ink);vertical-align:middle}
+.live .pcard .q i{animation:blink 1s steps(1) infinite}
+.mout{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px}
+.mout span{font-size:13px;color:#b9bdd6}
+.mout b{font:600 17px/1.35 Spectral,Georgia,serif}
+.meter{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+.meter b{color:var(--coral)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}}
+</style>
+<div><p class="kick">Chapter 6 · Foundations</p><h3>Teach it inside the prompt</h3></div>
+<div class="seg" role="group" aria-label="Number of examples"><button data-shot="0" aria-pressed="false">Zero-shot</button><button data-shot="1" aria-pressed="false">One-shot</button><button data-shot="3" aria-pressed="true">Few-shot</button></div>
+<div class="pcard" id="pcard" data-n="3">
+<div class="ins">Classify the emotion in each sentence.</div>
+<div class="ex e1"><span>“I can’t stop smiling today!”</span><b>joy</b></div>
+<div class="ex e2"><span>“I miss my family so much.”</span><b>sadness</b></div>
+<div class="ex e3"><span>“Who ate my lunch?!”</span><b>anger</b></div>
+<div class="q"><span>“That movie was so scary, I had to cover my eyes.”</span><i></i></div>
+</div>
+<div class="mout" aria-live="polite"><span>Model says</span><b id="sh-out">fear</b><span>Why</span><span id="sh-why" style="color:#fff;font-size:14px">With a few examples it copies the exact format: one lower-case word.</span></div>
+<div class="meter"><span>Examples in the prompt: <b id="sh-n">3</b></span><span>Weights changed: <b>0</b></span><span>Training runs: <b>0</b></span></div>
+<p class="cap">Sample sentences and outputs, for illustration.</p>
+</div></section>
+
+<section class="pg tx" data-ch="6"><div class="sc">
+<p class="kick">Chapter 6 · Foundations</p>
+<h2>In-context learning: zero, one and few shot</h2>
+<p class="lead">You can teach a model a new task inside the prompt itself. The examples live only in the prompt at inference time; the model’s weights never change.</p>
+<h4>Zero-shot</h4>
+<p>Just ask, no examples. “Classify this statement as true or false: The Eiffel Tower is located in Berlin.” This is how most people first use a chatbot.</p>
+<h4>One-shot</h4>
+<p>Show one example first, then the new case:</p>
+<div class="eg">How is the weather today? → <i>Quel temps fait-il aujourd’hui ?</i><br>Where is the nearest supermarket? → <i>Où est le supermarché le plus proche ?</i></div>
+<h4>Few-shot</h4>
+<p>Show a handful of labelled examples, then the new one. The model generalises the pattern and copies the format, as on the left.</p>
+<div class="two"><div><h5>Pros</h5>No fine-tuning, so adapting a model is fast and cheap.</div><div><h5>Cons</h5>Limited by how much fits in the prompt. Complex tasks may still need real training that adjusts weights with gradients.</div></div>
+<p class="tk"><span>In one line</span>Examples in the prompt steer the format and behaviour; nothing is learned permanently.</p>
+</div></section>
+
+<!-- ============ CH 7 ============ -->
+<section class="pg il" data-ch="7"><div class="sc">
+<div><p class="kick">Chapter 7 · Foundations</p><h3>Show the working, then vote</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="Chain of thought counts apples step by step; self-consistency takes the majority of three answers">
+<style>.sold{opacity:.14}.live .sold{animation:sold 9s infinite both}.fresh{opacity:1}.live .fresh{animation:fresh 9s infinite both}
+@keyframes sold{0%,26%{opacity:1}36%,100%{opacity:.14}}@keyframes fresh{0%,58%{opacity:0;transform:translateY(-10px)}68%,100%{opacity:1;transform:none}}</style>
+<text x="0" y="16" class="b7">Chain of thought: “let’s think step by step”</text>
+<g id="apples"></g>
+<g class="f14 b6">
+<g class="ai" style="--d:.2s"><rect x="256" y="30" width="124" height="30" rx="8" fill="var(--sand)"/><text x="268" y="50">Start: 22</text></g>
+<g class="ai" style="--d:2.6s"><rect x="256" y="66" width="124" height="30" rx="8" fill="var(--sand)"/><text x="268" y="86">22 − 15 = 7</text></g>
+<g class="ai" style="--d:5.4s"><rect x="256" y="102" width="124" height="30" rx="8" fill="var(--coral)"/><text x="268" y="122" class="wh">7 + 8 = 15</text></g>
+</g>
+<line x1="0" y1="150" x2="380" y2="150" class="lm"/>
+<text x="0" y="176" class="b7">Self-consistency: let the answers vote</text>
+<rect x="0" y="186" width="380" height="48" rx="10" fill="var(--sand)"/>
+<text x="12" y="206" class="f14">When I was 6, my sister was half my age.</text><text x="12" y="225" class="f14">Now I’m 70. How old is my sister?</text>
+<g class="f13">
+<g class="ai" style="--d:.6s"><rect x="0" y="246" width="120" height="78" rx="10" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="10" y="266" class="b7">Path A</text><text x="10" y="284">she was 3, gap 3</text><text x="10" y="302">70 − 3</text><text x="106" y="316" class="end b7 bl f17">67</text></g>
+<g class="ai" style="--d:1.2s"><rect x="130" y="246" width="120" height="78" rx="10" fill="#fff" stroke="var(--ink)" stroke-width="1.3"/><text x="140" y="266" class="b7">Path B</text><text x="140" y="284">always 3 years</text><text x="140" y="302">younger</text><text x="236" y="316" class="end b7 bl f17">67</text></g>
+<g class="ai" style="--d:1.8s"><rect x="260" y="246" width="120" height="78" rx="10" fill="#fff" stroke="var(--coral)" stroke-width="1.3" stroke-dasharray="4 3"/><text x="270" y="266" class="b7">Path C</text><text x="270" y="284">rushed: half</text><text x="270" y="302">of 70</text><text x="366" y="316" class="end b7 co f17">35</text></g>
+</g>
+<g class="ln" stroke-width="1.3"><path d="M60,326 L170,352" marker-end="url(#ah)"/><path d="M190,326 V350" marker-end="url(#ah)"/><path d="M320,326 L210,352" marker-end="url(#ah)" stroke-dasharray="4 3"/></g>
+<g class="ai" style="--d:2.6s"><rect x="110" y="356" width="160" height="40" rx="20" fill="var(--blue)"/><text x="190" y="382" class="mid wh b7 f17">Majority: 67</text></g>
+<text x="190" y="414" class="mid f13 mu">67 twice, 35 once</text>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="7"><div class="sc">
+<p class="kick">Chapter 7 · Foundations</p>
+<h2>Chain of thought and self-consistency</h2>
+<p class="lead">For multi-step problems, ask the model to show its working, and check the answer more than once.</p>
+<h4>Chain-of-thought (CoT) prompting</h4>
+<p>Guide the model through intermediate steps, the way a person reasons. Even just “Let’s think step by step” helps.</p>
+<div class="eg"><b>Example</b>A store had 22 apples, sold 15, then got a delivery of 8. How many now?<br>Step 1: 22 − 15 = 7. Step 2: 7 + 8 = 15. <b>Answer: 15.</b><br>The steps make the answer transparent and easy to check.</div>
+<h4>Self-consistency</h4>
+<p>Ask for several independent solutions to the same question, then keep the answer most of them agree on. One rushed path (half of 70 = 35) gets outvoted by the careful ones (gap of 3 years → 67).</p>
+<h4>Prompt chaining</h4>
+<p>Split a big task into smaller prompts run in sequence: extract keywords → write a summary from those keywords.</p>
+<p class="note">Tools for trying prompts: OpenAI Playground, LangChain, Hugging Face Model Hub, IBM AI Classroom. They let you tweak, compare models, share prompts and track results.</p>
+<p class="tk"><span>In one line</span>Think step by step, then let several answers vote.</p>
+</div></section>
+
+<!-- ============ CH 8 ============ -->
+<section class="pg il" data-ch="8"><div class="sc">
+<style>
+.tpl{display:grid;gap:12px}
+.tline{font:600 19px/1.5 Spectral,Georgia,serif;background:#fff;border:1.5px solid var(--ink);border-radius:14px;padding:12px 14px;box-shadow:8px 8px 0 var(--sand)}
+.slot{font:600 14px "JetBrains Mono",monospace;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.slot.a{background:var(--blue2);color:#1b29c4}.slot.b{background:var(--coral2);color:#b5321a}
+.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fields label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.fields input{font:16px Inter,sans-serif;min-height:42px;padding:0 10px;border:1.5px solid var(--ink);border-radius:9px;background:#fff;color:var(--ink);width:100%}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.presets button{font:500 14px Inter,sans-serif;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--sand);color:var(--ink);cursor:pointer}
+.presets button:hover{border-color:var(--ink)}
+.arrowrow{display:flex;align-items:center;gap:8px;font:13px "JetBrains Mono",monospace;color:var(--mute)}
+.arrowrow::before{content:"";flex:none;width:2px;height:26px;background:var(--ink)}
+.filled{background:var(--blue);color:#fff;border-radius:14px;padding:14px;font:600 19px/1.4 Spectral,Georgia,serif}
+.filled em{font-style:normal;background:rgba(255,255,255,.18);padding:0 4px;border-radius:4px}
+</style>
+<div><p class="kick">Chapter 8 · Foundations</p><h3>Write once, fill the blanks</h3></div>
+<div class="tpl">
+<div class="tline">Tell me a <span class="slot a">{adjective}</span> joke about <span class="slot b">{content}</span>.</div>
+<div class="fields"><label for="i-adj">adjective<input id="i-adj" value="funny" autocomplete="off"></label><label for="i-con">content<input id="i-con" value="chickens" autocomplete="off"></label></div>
+<div class="presets" aria-label="Presets"><button data-a="funny" data-c="chickens">funny · chickens</button><button data-a="nerdy" data-c="Python">nerdy · Python</button><button data-a="short" data-c="coffee">short · coffee</button></div>
+<div class="arrowrow">prompt.format(adjective=…, content=…)</div>
+<div class="filled" id="t-out" aria-live="polite">Tell me a <em>funny</em> joke about <em>chickens</em>.</div>
+</div>
+<p class="cap">Type in the boxes: the template stays the same, only the blanks change. That consistency is the point.</p>
+</div></section>
+
+<section class="pg tx" data-ch="8"><div class="sc">
+<p class="kick">Chapter 8 · Foundations</p>
+<h2>Prompt templates</h2>
+<p class="lead">A prompt template is a reusable prompt with blanks in curly braces. Fill the blanks at run time and every prompt stays consistent.</p>
+<pre><code><span class="k">from</span> langchain_core.prompts <span class="k">import</span> PromptTemplate
+
+prompt = PromptTemplate.from_template(
+    <span class="st">"Tell me a {adjective} joke about {content}."</span>)
+
+prompt.format(adjective=<span class="st">"funny"</span>, content=<span class="st">"chickens"</span>)
+<span class="cm"># 'Tell me a funny joke about chickens.'</span></code></pre>
+<h4>What a template can hold</h4>
+<ul><li>Instructions for the model</li><li>A few examples (few-shot) showing the expected answer</li><li>The specific question, with placeholders</li></ul>
+<div class="eg"><b>Another one</b><code>"Explain {concept} like I'm 5 years old."</code> works for any concept you pass in.</div>
+<h4>Where this leads: agents</h4>
+<p>Templates plus an LLM plus tools give you <b>agents</b>: Q&A with sources, content creation and summarising, data analysis, and context-aware translation. Chapter 14 covers them.</p>
+<p class="tk"><span>In one line</span>Write the prompt once, fill in the blanks forever.</p>
+</div></section>
+
+<!-- ============ CH 9 ============ -->
+<section class="pg il" data-ch="9"><div class="sc">
+<div><p class="kick">Chapter 9 · LangChain</p><h3>Parts that snap together</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="LangChain components as 3D blocks: prompt, model and parser chained, with memory, retriever and tool plugging in">
+<text x="0" y="16" class="b7">A chain</text>
+<g id="lcblocks"></g>
+<g class="f14 b6">
+<text x="58" y="182" class="mid">Prompt</text><text x="178" y="182" class="mid">Model</text><text x="298" y="182" class="mid">Parser</text>
+<text x="58" y="324" class="mid">Memory</text><text x="178" y="324" class="mid">Retriever</text><text x="298" y="324" class="mid">Tool</text>
+</g>
+<g class="f20 b7 bl"><circle cx="118" cy="112" r="14" fill="#fff" stroke="var(--blue)" stroke-width="2"/><text x="118" y="119" class="mid">|</text><circle cx="238" cy="112" r="14" fill="#fff" stroke="var(--blue)" stroke-width="2"/><text x="238" y="119" class="mid">|</text></g>
+<text x="0" y="214" class="b7">Plug-ins</text>
+<g class="lm dsh"><path d="M58,236 V194"/><path d="M178,236 V194"/><path d="M298,236 V194"/></g>
+<g class="f13">
+<rect x="0" y="342" width="184" height="34" rx="8" fill="var(--blue2)"/><text x="12" y="364"><tspan class="b7">Modular</tspan> reusable parts</text>
+<rect x="196" y="342" width="184" height="34" rx="8" fill="var(--blue2)"/><text x="208" y="364"><tspan class="b7">Extensible</tspan> add integrations</text>
+<rect x="0" y="384" width="184" height="34" rx="8" fill="var(--coral2)"/><text x="12" y="406"><tspan class="b7">Decomposes</tspan> big tasks</text>
+<rect x="196" y="384" width="184" height="34" rx="8" fill="var(--coral2)"/><text x="208" y="406"><tspan class="b7">Vector DBs</tspan> semantic search</text>
+</g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="9"><div class="sc">
+<p class="kick">Chapter 9 · LangChain</p>
+<h2>Why LangChain?</h2>
+<p class="lead">LangChain is an open-source Python framework with ready-made parts for LLM apps. It <b>chains</b> retrieval, extraction, processing and generation together, which is where the name comes from.</p>
+<h4>Four reasons developers use it</h4>
+<ul>
+<li><b>Modularity</b>: piece components together like building blocks and reuse them.</li>
+<li><b>Extensibility</b>: add features or integrations with minimal code changes.</li>
+<li><b>Decomposition</b>: break complex questions into smaller steps, as a person would.</li>
+<li><b>Vector database integration</b>: fast semantic search over large datasets.</li>
+</ul>
+<h4>What people build with it</h4>
+<table class="tb"><tbody>
+<tr><th>Summarise</th><td>Articles, reports, complex legal documents</td></tr>
+<tr><th>Extract</th><td>Key statistics or financial figures from reports</td></tr>
+<tr><th>Q&amp;A</th><td>Support bots that answer using the whole conversation</td></tr>
+<tr><th>Generate</th><td>Emails, brainstorms, technical docs</td></tr>
+</tbody></table>
+<p>It works beyond text too: images, audio and video through external models such as speech-to-text, plus embeddings for similarity search.</p>
+<p class="note">Core components: documents, chains, agents, language models, chat models, chat messages, prompt templates and output parsers.</p>
+<p class="tk"><span>In one line</span>LangChain is the plumbing that connects prompts, models, data and tools.</p>
+</div></section>
+
+<!-- ============ CH 10 ============ -->
+<section class="pg il" data-ch="10"><div class="sc">
+<style>
+.chat{display:grid;gap:7px}
+.msg{max-width:88%;border-radius:14px;padding:7px 11px 8px;font-size:14.5px;line-height:1.4}
+.msg i{display:block;font:700 12.5px/1.3 Inter,sans-serif;font-style:normal;margin-bottom:1px;letter-spacing:.01em}
+.msg.sys{max-width:100%;background:var(--sand);border:1.5px dashed #b39d74}.msg.sys i{color:#7a6745}
+.msg.hum{justify-self:end;background:var(--blue);color:#fff;border-bottom-right-radius:4px}.msg.hum i{color:#cdd3ff}
+.msg.aim{background:#fff;border:1.5px solid var(--ink);border-bottom-left-radius:4px}.msg.aim i{color:var(--coral)}
+.temp{background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.temp label{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.temp output{color:#ffb4a1;font-variant-numeric:tabular-nums}
+.temp input[type=range]{width:100%;accent-color:var(--coral);height:28px}
+.wind{font:600 17px/1.4 Spectral,Georgia,serif}.wind span{color:#ffb4a1}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:#b9bdd6}
+</style>
+<div><p class="kick">Chapter 10 · LangChain</p><h3>Who said what</h3></div>
+<div class="chat">
+<div class="msg sys ai" style="--d:.2s;--t:14s"><i>System</i>You are a fitness activity bot. Answer in one short sentence.</div>
+<div class="msg hum ai" style="--d:1.2s;--t:14s"><i>Human</i>I’d like to burn some calories today.</div>
+<div class="msg aim ai" style="--d:2.2s;--t:14s"><i>AI</i>Try a 30-minute brisk walk.</div>
+<div class="msg hum ai" style="--d:3.2s;--t:14s"><i>Human</i>What should I eat afterwards?</div>
+<div class="msg aim ai" style="--d:4.2s;--t:14s"><i>AI</i>A banana with a spoon of peanut butter.</div>
+</div>
+<div class="temp">
+<label for="temp">Temperature <output id="tv">0.7</output></label>
+<input type="range" id="temp" min="0" max="1.5" step="0.1" value="0.7">
+<div class="ends"><span>focused, repeatable</span><span>varied, creative</span></div>
+<div class="wind" aria-live="polite">The wind is <span id="tw">blowing gently through the trees.</span></div>
+</div>
+<p class="cap">Sample chat and completions, for illustration.</p>
+</div></section>
+
+<section class="pg tx" data-ch="10"><div class="sc">
+<p class="kick">Chapter 10 · LangChain</p>
+<h2>Models and chat messages</h2>
+<p class="lead">LangChain wraps models from IBM, OpenAI, Google and Meta behind one interface, so swapping models means changing one line.</p>
+<div class="two"><div><h5>Language model</h5>Text in → text out. Completes or summarises text.</div><div class="on"><h5>Chat model</h5>A list of messages in → one message out. Built for conversation.</div></div>
+<p>In the course: IBM <b>watsonx.ai</b> with <b>Mixtral 8x7B Instruct</b>, tuned with parameters such as max new tokens and temperature, then wrapped as a chat model.</p>
+<h4>Message types</h4>
+<table class="tb"><tbody>
+<tr><th>System</th><td>Instructs the model: persona, rules, tone</td></tr>
+<tr><th>Human</th><td>The user’s input</td></tr>
+<tr><th>AI</th><td>The model’s reply</td></tr>
+<tr><th>Function</th><td>The result of a function call, with its name</td></tr>
+<tr><th>Tool</th><td>The result of a tool call</td></tr>
+</tbody></table>
+<p>Every message has a <b>role</b> (who is speaking) and <b>content</b> (what is said). Passing earlier Human and AI messages gives the model the conversation so far. You can also send only a Human message, with no system prompt or history.</p>
+<p class="tk"><span>In one line</span>System sets the rules, human asks, AI answers.</p>
+</div></section>
+
+<!-- ============ CH 11 ============ -->
+<section class="pg il" data-ch="11"><div class="sc">
+<div><p class="kick">Chapter 11 · LangChain</p><h3>Messy text in, clean data out</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="An output parser funnels chatty model text into a list, JSON or CSV; an example selector picks the closest examples">
+<rect x="0" y="0" width="380" height="62" rx="14" fill="var(--sand)"/>
+<text x="14" y="25" class="f14">Sure! Here are the colours you asked for:</text>
+<text x="14" y="47" class="f14">red, blue and also green. Hope that helps!</text>
+<path d="M60,84 H320 L226,150 H154 Z" fill="var(--ink)"/>
+<rect x="176" y="150" width="28" height="18" fill="var(--ink)"/>
+<text x="190" y="114" class="mid wh b7">output parser</text>
+<g class="f13 b7">
+<g><rect x="-16" y="-11" width="32" height="22" rx="11" fill="var(--coral)"/><text y="5" class="mid wh">red</text><animateMotion dur="3s" repeatCount="indefinite" keyTimes="0;.15;.6;1" keyPoints="0;0;1;1" calcMode="linear" path="M40,74 C80,74 170,70 190,98"/></g>
+<g><rect x="-18" y="-11" width="36" height="22" rx="11" fill="var(--coral)"/><text y="5" class="mid wh">blue</text><animateMotion dur="3s" begin=".3s" repeatCount="indefinite" keyTimes="0;.15;.6;1" keyPoints="0;0;1;1" calcMode="linear" path="M110,74 C140,74 178,72 190,98"/></g>
+<g><rect x="-20" y="-11" width="40" height="22" rx="11" fill="var(--coral)"/><text y="5" class="mid wh">green</text><animateMotion dur="3s" begin=".6s" repeatCount="indefinite" keyTimes="0;.15;.6;1" keyPoints="0;0;1;1" calcMode="linear" path="M180,74 C186,74 190,80 190,98"/></g>
+</g>
+<path d="M190,170 V184" class="ln" marker-end="url(#ah)"/>
+<rect x="30" y="190" width="320" height="86" rx="12" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<g class="cy cy3 rest" style="--t:9s"><text x="46" y="216" class="f13 b7 bl">CommaSeparatedListOutputParser</text><text x="46" y="252" class="m f14">['red', 'blue', 'green']</text></g>
+<g class="cy cy3" style="--t:9s;--d:3s"><text x="46" y="216" class="f13 b7 bl">JsonOutputParser</text><text x="46" y="252" class="m f14">{"colors": ["red","blue","green"]}</text></g>
+<g class="cy cy3" style="--t:9s;--d:6s"><text x="46" y="216" class="f13 b7 bl">CSV for a spreadsheet</text><text x="46" y="252" class="m f14">red,blue,green</text></g>
+<line x1="0" y1="296" x2="380" y2="296" class="lm"/>
+<text x="0" y="320" class="b7">Example selector: pick the closest examples</text>
+<g class="f13 b6">
+<rect x="0" y="332" width="56" height="40" rx="8" fill="var(--sand)"/><text x="28" y="357" class="mid">ex 1</text>
+<rect x="64" y="332" width="56" height="40" rx="8" fill="var(--blue2)" stroke="var(--blue)" stroke-width="2" class="pulse"/><text x="92" y="357" class="mid">ex 2</text>
+<rect x="128" y="332" width="56" height="40" rx="8" fill="var(--sand)"/><text x="156" y="357" class="mid">ex 3</text>
+<rect x="192" y="332" width="56" height="40" rx="8" fill="var(--sand)"/><text x="220" y="357" class="mid">ex 4</text>
+<rect x="256" y="332" width="56" height="40" rx="8" fill="var(--blue2)" stroke="var(--blue)" stroke-width="2" class="pulse" style="--d:.6s"/><text x="284" y="357" class="mid">ex 5</text>
+<rect x="320" y="332" width="56" height="40" rx="8" fill="var(--sand)"/><text x="348" y="357" class="mid">ex 6</text>
+</g>
+<g class="lb" stroke-width="1.8"><path d="M92,374 L170,392" marker-end="url(#ahb)"/><path d="M284,374 L210,392" marker-end="url(#ahb)"/></g>
+<rect x="110" y="394" width="160" height="26" rx="13" fill="var(--blue)"/><text x="190" y="412" class="mid wh f13 b7">few-shot prompt</text>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="11"><div class="sc">
+<p class="kick">Chapter 11 · LangChain</p>
+<h2>Examples in, structure out</h2>
+<p class="lead">Templates shape what goes into the model; output parsers shape what comes out.</p>
+<h4>Kinds of prompt template</h4>
+<table class="tb"><tbody>
+<tr><th>String</th><td>One formatted string</td></tr>
+<tr><th>Chat</th><td>A list of role messages; with System, Human, AI and Chat message templates for each role</td></tr>
+<tr><th>MessagesPlaceholder</th><td>Drop a whole message list (like history) into the prompt</td></tr>
+<tr><th>Few-shot</th><td>Adds worked examples (“shots”)</td></tr>
+</tbody></table>
+<h4>Example selectors</h4>
+<p>When you have a library of examples, a selector puts the most useful ones into each prompt: by <b>semantic similarity</b>, <b>max marginal relevance</b> (relevant but varied), <b>length</b> (keeps prompts efficient) or <b>n-gram overlap</b> (shared words).</p>
+<h4>Output parsers</h4>
+<p>They turn free text into data your code can use: <b>JSON</b>, <b>XML</b>, <b>CSV</b> or a <b>pandas DataFrame</b>.</p>
+<pre><code>parser = CommaSeparatedListOutputParser()
+parser.parse(<span class="st">"red, blue, green"</span>)
+<span class="cm"># ['red', 'blue', 'green']</span></code></pre>
+<p class="tk"><span>In one line</span>Choose good examples going in, parse into structure coming out.</p>
+</div></section>
+
+<!-- ============ CH 12 ============ -->
+<section class="pg il" data-ch="12"><div class="sc">
+<div><p class="kick">Chapter 12 · LangChain</p><h3>prompt | llm | parser</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="An LCEL pipeline passes data through prompt, model and parser; a parallel runnable fans one input into three branches">
+<text x="0" y="16" class="b7">Sequence: output of one is input to the next</text>
+<rect x="0" y="40" width="58" height="56" rx="10" fill="var(--sand)"/><text x="29" y="73" class="mid m f13">{…}</text>
+<rect x="76" y="36" width="80" height="64" rx="10" fill="var(--blue)"/><text x="116" y="73" class="mid wh b7">prompt</text>
+<rect x="186" y="36" width="80" height="64" rx="10" fill="var(--ink)"/><text x="226" y="73" class="mid wh b7">llm</text>
+<rect x="296" y="36" width="84" height="64" rx="10" fill="var(--coral)"/><text x="338" y="73" class="mid wh b7">parser</text>
+<g class="b7 bl" style="font-size:30px"><text x="171" y="79" class="mid">|</text><text x="281" y="79" class="mid">|</text></g>
+<path d="M58,68 H74" class="ln" marker-end="url(#ah)"/>
+<circle r="7" fill="var(--coral)" stroke="#fff" stroke-width="2"><animateMotion dur="4s" repeatCount="indefinite" path="M29,108 H116 H226 H338"/></circle>
+<g class="f13 b6">
+<rect class="cy cy4 rest" style="--t:4s" x="0" y="118" width="66" height="26" rx="13" fill="var(--coral2)"/>
+<rect class="cy cy4" style="--t:4s;--d:1s" x="76" y="118" width="96" height="26" rx="13" fill="var(--coral2)"/>
+<rect class="cy cy4" style="--t:4s;--d:2s" x="182" y="118" width="88" height="26" rx="13" fill="var(--coral2)"/>
+<rect class="cy cy4" style="--t:4s;--d:3s" x="302" y="118" width="72" height="26" rx="13" fill="var(--coral2)"/>
+<text x="33" y="136" class="mid">dict</text><text x="124" y="136" class="mid">PromptValue</text><text x="226" y="136" class="mid">AIMessage</text><text x="338" y="136" class="mid">str</text>
+</g>
+<line x1="0" y1="166" x2="380" y2="166" class="lm"/>
+<text x="0" y="190" class="b7">Parallel: one input, three branches at once</text>
+<rect x="0" y="266" width="64" height="42" rx="10" fill="var(--sand)"/><text x="32" y="292" class="mid b6">text</text>
+<g fill="var(--blue)"><circle r="5"><animateMotion dur="3s" repeatCount="indefinite" path="M64,287 C86,287 84,228 104,228 H250 C266,228 266,268 278,268"/></circle><circle r="5"><animateMotion dur="3s" repeatCount="indefinite" path="M64,287 H278"/></circle><circle r="5"><animateMotion dur="3s" repeatCount="indefinite" path="M64,287 C86,287 84,346 104,346 H250 C266,346 266,306 278,306"/></circle></g>
+<g class="f13 b6">
+<rect x="104" y="208" width="146" height="40" rx="10" fill="var(--blue2)"/><text x="177" y="233" class="mid">summary | llm</text>
+<rect x="104" y="267" width="146" height="40" rx="10" fill="var(--blue2)"/><text x="177" y="292" class="mid">translate | llm</text>
+<rect x="104" y="326" width="146" height="40" rx="10" fill="var(--blue2)"/><text x="177" y="351" class="mid">sentiment | llm</text>
+</g>
+<g class="lm"><path d="M64,287 C86,287 84,228 104,228"/><path d="M64,287 H104"/><path d="M64,287 C86,287 84,346 104,346"/><path d="M250,228 C266,228 266,268 278,268"/><path d="M250,287 H278"/><path d="M250,346 C266,346 266,306 278,306"/></g>
+<rect x="278" y="236" width="102" height="102" rx="10" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<g class="m f13"><text x="288" y="258">{</text><text x="294" y="278" class="bl">summary</text><text x="294" y="298" class="bl">translation</text><text x="294" y="318" class="bl">sentiment</text><text x="288" y="334">}</text></g>
+<text x="0" y="396" class="f14"><tspan class="b7">Shortcut:</tspan> a dict in a chain becomes</text>
+<text x="0" y="416" class="f14">RunnableParallel; a function becomes RunnableLambda.</text>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="12"><div class="sc">
+<p class="kick">Chapter 12 · LangChain</p>
+<h2>LCEL: the pipe</h2>
+<p class="lead">LangChain Expression Language connects components with the <code>|</code> operator, so data flows left to right like a Unix pipe. It replaces the older <code>LLMChain</code> style.</p>
+<h4>Four steps</h4>
+<ol><li>Write a template with <code>{variables}</code></li><li>Create a PromptTemplate</li><li>Pipe the parts together</li><li>Invoke with input values</li></ol>
+<pre><code>chain = prompt | llm | StrOutputParser()
+chain.invoke({<span class="st">"adjective"</span>: <span class="st">"funny"</span>, <span class="st">"content"</span>: <span class="st">"chickens"</span>})</code></pre>
+<h4>Runnables</h4>
+<p>Every part (prompt, model, retriever, tool, parser) is a <b>Runnable</b> with <code>.invoke()</code>. <b>RunnableSequence</b> runs them one after another, which is what <code>a | b</code> builds. <b>RunnableParallel</b> sends the same input to several at once.</p>
+<pre><code>analysis = RunnableParallel(
+    summary=summary_prompt | llm,
+    translation=translate_prompt | llm,
+    sentiment=sentiment_prompt | llm)
+analysis.invoke({<span class="st">"text"</span>: review})
+<span class="cm"># {'summary': …, 'translation': …, 'sentiment': …}</span></code></pre>
+<p><b>Type coercion:</b> inside a chain, a plain dict becomes a RunnableParallel and a function becomes a RunnableLambda automatically.</p>
+<p class="note">Free with LCEL: parallel execution, async, streaming and tracing. For branching or looping workflows, use LangGraph and keep LCEL inside its nodes.</p>
+<p class="tk"><span>In one line</span>prompt | model | parser, and a dict means “do these in parallel”.</p>
+</div></section>
+
+<!-- ============ CH 13 ============ -->
+<section class="pg il" data-ch="13"><div class="sc">
+<div><p class="kick">Chapter 13 · LangChain</p><h3>Pass the baton</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="Three chained steps turn China into a dish, a recipe and a cooking time; memory is read before and written after each run">
+<rect x="0" y="0" width="150" height="36" rx="18" fill="var(--sand)"/><text x="75" y="23" class="mid b6 f14">location: China</text>
+<g class="f14">
+<rect x="0" y="56" width="170" height="54" rx="10" fill="var(--blue)"/><text x="14" y="78" class="wh b7">Chain 1</text><text x="14" y="98" class="wh f13">location → famous dish</text>
+<rect x="0" y="138" width="170" height="54" rx="10" fill="var(--blue)"/><text x="14" y="160" class="wh b7">Chain 2</text><text x="14" y="180" class="wh f13">meal → simple recipe</text>
+<rect x="0" y="220" width="170" height="54" rx="10" fill="var(--blue)"/><text x="14" y="242" class="wh b7">Chain 3</text><text x="14" y="262" class="wh f13">recipe → cooking time</text>
+</g>
+<g class="f13 b6">
+<g class="ai" style="--d:.8s;--t:10s"><rect x="196" y="64" width="184" height="38" rx="19" fill="var(--coral2)"/><text x="210" y="88">meal: <tspan class="co">Peking Duck</tspan></text></g>
+<g class="ai" style="--d:2.4s;--t:10s"><rect x="196" y="146" width="184" height="38" rx="19" fill="var(--coral2)"/><text x="210" y="170">recipe: roast, glaze, slice</text></g>
+<g class="ai" style="--d:4s;--t:10s"><rect x="196" y="228" width="184" height="38" rx="19" fill="var(--coral)"/><text x="210" y="252" class="wh">time: about 3 hours</text></g>
+</g>
+<g class="ln" stroke-width="1.4"><path d="M75,36 V54" marker-end="url(#ah)"/><path d="M170,83 H194" marker-end="url(#ah)"/><path d="M170,165 H194" marker-end="url(#ah)"/><path d="M170,247 H194" marker-end="url(#ah)"/>
+<path d="M288,102 V120 H85 V136" marker-end="url(#ah)"/><path d="M288,184 V202 H85 V218" marker-end="url(#ah)"/></g>
+<circle r="6" fill="var(--coral)" stroke="#fff" stroke-width="2"><animateMotion dur="5s" repeatCount="indefinite" path="M75,36 V83 H196 M288,102 V120 H85 V165 H196 M288,184 V202 H85 V247 H196"/></circle>
+<text x="0" y="294" class="f13 mu">Sample outputs. Set verbose=True to watch each step.</text>
+<line x1="0" y1="310" x2="380" y2="310" class="lm"/>
+<rect x="0" y="326" width="150" height="88" rx="10" fill="var(--sand)"/>
+<path d="M0,340 h150" stroke="#cfc3a8"/>
+<text x="12" y="350" class="b7 f14">Memory</text>
+<text x="12" y="372" class="f13"><tspan class="b7 bl">AI:</tspan> hi!</text>
+<text x="12" y="392" class="f13"><tspan class="b7 bl">Human:</tspan> capital of</text><text x="12" y="408" class="f13">France?</text>
+<rect x="228" y="346" width="152" height="50" rx="10" fill="var(--ink)"/><text x="304" y="376" class="mid wh b6 f14">a chain run</text>
+<path d="M150,346 C186,322 214,326 236,344" class="lb" stroke-width="2" marker-end="url(#ahb)"/><text x="190" y="324" class="mid f13 bl b7">read</text>
+<path d="M232,396 C206,418 176,414 152,398" class="lc" stroke-width="2" marker-end="url(#ahc)"/><text x="192" y="420" class="mid f13 co b7">write</text>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="13"><div class="sc">
+<p class="kick">Chapter 13 · LangChain</p>
+<h2>Chains and memory</h2>
+<p class="lead">A chain is a sequence of calls. In a sequential chain, each step’s output becomes the next step’s input.</p>
+<h4>The course example</h4>
+<p>Find a famous dish for a location, get its recipe, then estimate the cooking time. Each chain stores its result under an <b>output key</b> that the next one reads.</p>
+<pre><code>location_chain = LLMChain(llm=mixtral_llm,
+    prompt=location_prompt, output_key=<span class="st">"meal"</span>)
+dish_chain = LLMChain(llm=mixtral_llm,
+    prompt=dish_prompt, output_key=<span class="st">"recipe"</span>)
+recipe_chain = LLMChain(llm=mixtral_llm,
+    prompt=recipe_prompt, output_key=<span class="st">"time"</span>)
+
+overall = SequentialChain(
+    chains=[location_chain, dish_chain, recipe_chain],
+    input_variables=[<span class="st">"location"</span>],
+    output_variables=[<span class="st">"meal"</span>, <span class="st">"recipe"</span>, <span class="st">"time"</span>],
+    verbose=<span class="k">True</span>)
+overall.invoke({<span class="st">"location"</span>: <span class="st">"China"</span>})</code></pre>
+<h4>Memory</h4>
+<p>A chain <b>reads</b> memory before it runs, to enrich the input, and <b>writes</b> the run’s inputs and outputs back afterwards. That keeps context across turns.</p>
+<pre><code>history = ChatMessageHistory()
+history.add_ai_message(<span class="st">"hi!"</span>)
+history.add_user_message(<span class="st">"what is the capital of France?"</span>)</code></pre>
+<p class="tk"><span>In one line</span>Chains pass the baton; memory remembers the race so far.</p>
+</div></section>
+
+<!-- ============ CH 14 ============ -->
+<section class="pg il" data-ch="14"><div class="sc">
+<div><p class="kick">Chapter 14 · LangChain</p><h3>The model decides, tools do</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="An agent loops through think, act and observe using tools, then answers 139 rows">
+<circle cx="140" cy="160" r="96" fill="none" stroke="var(--line)" stroke-width="14"/>
+<circle cx="140" cy="160" r="96" class="lb" stroke-width="2" stroke-dasharray="6 6"/>
+<circle r="9" fill="var(--coral)" stroke="#fff" stroke-width="2.5"><animateMotion dur="6s" repeatCount="indefinite" path="M140,64 A96,96 0 1,1 139.9,64"/></circle>
+<circle cx="140" cy="160" r="46" fill="var(--ink)"/><text x="140" y="156" class="mid wh b7 f14">LLM</text><text x="140" y="174" class="mid f13" fill="#cdd3ff">decides</text>
+<g class="b7 f14">
+<rect x="96" y="46" width="88" height="36" rx="18" fill="var(--blue)"/><text x="140" y="69" class="mid wh">Think</text>
+<rect x="192" y="142" width="88" height="36" rx="18" fill="var(--coral)"/><text x="236" y="165" class="mid wh">Act</text>
+<rect x="96" y="238" width="88" height="36" rx="18" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/><text x="140" y="261" class="mid">Observe</text>
+<rect x="0" y="142" width="88" height="36" rx="18" fill="var(--sand)"/><text x="44" y="165" class="mid">Repeat?</text>
+</g>
+<g class="f13 b6">
+<rect x="306" y="102" width="74" height="28" rx="6" fill="#fff" stroke="var(--ink)"/><text x="343" y="121" class="mid m">python</text>
+<rect x="306" y="146" width="74" height="28" rx="6" fill="#fff" stroke="var(--ink)"/><text x="343" y="165" class="mid">search</text>
+<rect x="306" y="190" width="74" height="28" rx="6" fill="#fff" stroke="var(--ink)"/><text x="343" y="209" class="mid">database</text>
+</g>
+<g class="lm"><path d="M280,160 L306,116"/><path d="M280,160 H306"/><path d="M280,160 L306,204"/></g>
+<path d="M184,56 C240,30 300,34 316,52" class="lc" stroke-width="2" marker-end="url(#ahc)"/>
+<rect x="290" y="54" width="90" height="30" rx="15" fill="var(--coral)"/><text x="335" y="74" class="mid wh b7 f14">Answer</text>
+<rect x="0" y="296" width="380" height="124" rx="12" fill="var(--sand)"/>
+<g class="f13">
+<text x="12" y="318" class="ai" style="--d:.2s;--t:12s"><tspan class="b7">Question</tspan>  How many rows are in the dataframe?</text>
+<text x="12" y="340" class="ai" style="--d:1.4s;--t:12s"><tspan class="b7 bl">Thought</tspan>  I should count the rows.</text>
+<text x="12" y="362" class="ai" style="--d:2.6s;--t:12s"><tspan class="b7 co">Action</tspan>  python: <tspan class="m">len(df)</tspan></text>
+<text x="12" y="384" class="ai" style="--d:3.8s;--t:12s"><tspan class="b7">Observation</tspan>  139</text>
+<text x="12" y="406" class="ai" style="--d:5s;--t:12s"><tspan class="b7 co">Answer</tspan>  There are 139 rows.</text>
+</g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="14"><div class="sc">
+<p class="kick">Chapter 14 · LangChain</p>
+<h2>Agents</h2>
+<p class="lead">A chain follows a fixed path. An <b>agent</b> lets the language model decide which action to take next, and in what order.</p>
+<h4>Who does what</h4>
+<p>The LLM only produces text: its decision about what to do. The agent framework <b>executes</b> the chosen tool and feeds the result back. The loop runs until the model is ready to answer.</p>
+<p>Tools can be search engines, databases, websites, APIs or a Python interpreter. Asked for the population of Italy, an agent might decide to query a database, then return a curated answer.</p>
+<h4>A pandas DataFrame agent</h4>
+<pre><code>agent = create_pandas_dataframe_agent(
+    llm, df, verbose=<span class="k">True</span>)
+agent.invoke(<span class="st">"how many rows are in the dataframe?"</span>)
+<span class="cm"># writes and runs len(df) → 139</span></code></pre>
+<p><code>verbose=True</code> shows how the model thinks. The LLM turns your question into Python code, which runs in the background.</p>
+<div class="eg"><b>Careful</b>This agent executes code the model wrote. Newer LangChain versions make you opt in with <code>allow_dangerous_code=True</code>; run it somewhere sandboxed.</div>
+<p class="tk"><span>In one line</span>The model decides, the tools do, and the loop repeats until it’s done.</p>
+</div></section>
+
+<!-- ============ CH 15 ============ -->
+<section class="pg il" data-ch="15"><div class="sc">
+<div><p class="kick">Chapter 15 · Build the app</p><h3>Tend a garden of models</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="A garden of models being watered, and Mixtral's router sending a token to two of eight experts">
+<path d="M0,186 H380 V214 H0 Z" fill="#cdb894"/><path d="M0,186 H380" stroke="var(--ink)" stroke-width="1.5"/>
+<g stroke="#a88f63" stroke-width="1.2"><path d="M20,198 h30 M80,204 h24 M150,198 h40 M230,205 h30 M300,198 h44"/></g>
+<g class="sway"><rect x="64" y="96" width="12" height="90" fill="#6b5236" stroke="var(--ink)"/><circle cx="70" cy="80" r="34" fill="var(--blue)" stroke="var(--ink)" stroke-width="1.5"/><circle cx="46" cy="102" r="22" fill="#1b29c4" stroke="var(--ink)" stroke-width="1.5"/><circle cx="96" cy="100" r="24" fill="#4c5cff" stroke="var(--ink)" stroke-width="1.5"/></g>
+<g class="sway" style="--d:.8s"><path d="M190,186 V140" stroke="#6b5236" stroke-width="5"/><circle cx="172" cy="152" r="22" fill="var(--blue2)" stroke="var(--ink)" stroke-width="1.5"/><circle cx="208" cy="150" r="24" fill="var(--blue2)" stroke="var(--ink)" stroke-width="1.5"/><circle cx="190" cy="130" r="22" fill="var(--blue2)" stroke="var(--ink)" stroke-width="1.5"/><g fill="var(--coral)"><circle cx="178" cy="138" r="4"/><circle cx="204" cy="156" r="4"/><circle cx="186" cy="160" r="4"/></g></g>
+<g class="sway" style="--d:1.6s"><path d="M310,186 V108" stroke="#2f7a46" stroke-width="3"/><g fill="#5bb57a" stroke="var(--ink)" stroke-width="1.2"><path d="M310,170 q-26,-4 -30,-18 q22,2 30,18z"/><path d="M310,160 q26,-4 30,-18 q-22,2 -30,18z"/><path d="M310,148 q-24,-4 -28,-17 q20,2 28,17z"/><path d="M310,138 q24,-4 28,-17 q-20,2 -28,17z"/><path d="M310,126 q-20,-4 -24,-15 q18,2 24,15z"/><path d="M310,118 q20,-4 24,-15 q-18,2 -24,15z"/></g><circle cx="310" cy="104" r="7" fill="var(--coral)" stroke="var(--ink)"/></g>
+<g class="f13 b7"><rect x="38" y="194" width="64" height="22" rx="4" fill="#fff" stroke="var(--ink)"/><text x="70" y="210" class="mid">Llama</text>
+<rect x="154" y="194" width="72" height="22" rx="4" fill="#fff" stroke="var(--ink)"/><text x="190" y="210" class="mid">Granite</text>
+<rect x="276" y="194" width="68" height="22" rx="4" fill="#fff" stroke="var(--ink)"/><text x="310" y="210" class="mid">Mixtral</text></g>
+<g><path d="M222,34 h44 l6,30 h-56z" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"/><path d="M216,42 l-20,22" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><path d="M266,40 q18,4 14,22" fill="none" stroke="var(--ink)" stroke-width="3"/></g>
+<g fill="var(--blue)"><circle class="drip" cx="192" cy="72" r="3"/><circle class="drip" style="--d:.5s" cx="198" cy="70" r="3"/><circle class="drip" style="--d:1s" cx="186" cy="74" r="3"/></g>
+<text x="244" y="22" class="mid f13 b6">evaluate, govern, retest</text>
+<line x1="0" y1="232" x2="380" y2="232" class="lm"/>
+<text x="0" y="256" class="b7">Mixtral: each token uses 2 of 8 experts</text>
+<rect x="0" y="318" width="62" height="34" rx="17" fill="var(--sand)"/><text x="31" y="340" class="mid b6 f14">token</text>
+<path d="M62,335 H86" class="ln" marker-end="url(#ah)"/>
+<path d="M120,310 L148,335 L120,360 L92,335 Z" fill="var(--ink)"/><text x="120" y="376" class="mid f13 b6">router</text>
+<g id="moe"></g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="15"><div class="sc">
+<p class="kick">Chapter 15 · Build the app</p>
+<h2>Choosing the right model</h2>
+<p class="lead">You can’t live on carrots alone. Use a <b>multi-model</b> approach: different models for different use cases, each one tended over time.</p>
+<h4>Five steps</h4>
+<ol>
+<li><b>Write a specific prompt</b> that captures the use case, the user’s problem, what you ask of the model and what “good” looks like.</li>
+<li><b>Research models</b>: size, performance, cost, risks, deployment.</li>
+<li><b>Evaluate</b> them against your prompt and shortlist.</li>
+<li><b>Start big, then shrink</b>: get it working on a large model, then try to match the result with smaller ones.</li>
+<li><b>Keep testing and governing</b>: benchmarks, fresh data, new models. Avoid lock-in.</li>
+</ol>
+<h4>Ask of every model</h4>
+<p>Who built it? What data trained it? What guardrails does it have? Which risks and regulations apply?</p>
+<p><b>Weigh:</b> performance (accuracy, reliability, speed), size, deployment method, transparency and risk. Treat it as a cross-team project.</p>
+<table class="tb"><tbody>
+<tr><th>Llama</th><td>Strong context understanding</td></tr>
+<tr><th>Granite</th><td>IBM’s models, built for business use</td></tr>
+<tr><th>Mixtral</th><td>Mixture of experts: a router picks a few expert networks per token, so only part of the model works each time</td></tr>
+</tbody></table>
+<p class="tk"><span>In one line</span>Start big, shrink until it breaks, and keep watering.</p>
+</div></section>
+
+<!-- ============ CH 16 ============ -->
+<section class="pg il" data-ch="16"><div class="sc">
+<div><p class="kick">Chapter 16 · Build the app</p><h3>Three steps up to production</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="Three rising platforms: ideate, build and operate">
+<g id="steps"></g>
+<g class="f14">
+<text x="0" y="198" class="b7 f17">1 Ideate</text><text x="0" y="217" class="f13">models, prompts,</text><text x="0" y="234" class="f13">benchmarks</text>
+<text x="104" y="136" class="b7 f17">2 Build</text><text x="104" y="155" class="f13">run locally, add data</text><text x="104" y="172" class="f13">(RAG or fine-tune)</text>
+<text x="226" y="34" class="b7 f17">3 Operate</text><text x="226" y="54" class="f13">containers, Kubernetes,</text><text x="226" y="71" class="f13">vLLM, monitoring</text>
+</g>
+<circle r="8" fill="var(--coral)" stroke="#fff" stroke-width="2.5"><animateMotion dur="5s" repeatCount="indefinite" keyTimes="0;.2;.5;.7;1" keyPoints="0;.33;.33;.66;1" calcMode="linear" path="M70,322 L180,262 L290,202"/></circle>
+<rect x="0" y="358" width="182" height="60" rx="10" fill="var(--sand)"/>
+<text x="12" y="380" class="f13 b7">Rules of thumb</text><text x="12" y="398" class="f13">self-hosting: usually cheaper</text><text x="12" y="413" class="f13">small models: fast, narrow</text>
+<rect x="196" y="358" width="184" height="60" rx="10" fill="var(--blue2)"/>
+<text x="208" y="380" class="f13 b7">MLOps = DevOps for models</text><text x="208" y="398" class="f13">deploy, scale, monitor,</text><text x="208" y="413" class="f13">benchmark, handle errors</text>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="16"><div class="sc">
+<p class="kick">Chapter 16 · Build the app</p>
+<h2>From idea to production</h2>
+<p class="lead">Gartner expects 80% of enterprises to have used generative AI models or APIs by 2026. Every developer goes through the same three phases.</p>
+<h4>1 · Ideate and experiment</h4>
+<p>A specialised use case needs a specialised model. Browse Hugging Face and the open-source community, compare model size, performance and benchmarks. Self-hosting is usually cheaper than a cloud service; <b>small language models</b> (SLMs) are faster and often better at one narrow task than LLMs. Try zero-shot, few-shot and chain-of-thought on your own data early, to find the limits.</p>
+<h4>2 · Build</h4>
+<p>Run the model locally like any other service and call its API from localhost; your data stays private. Then add your data:</p>
+<div class="two"><div class="on"><h5>RAG</h5>Supplement a pre-trained model with relevant, accurate data at query time.</div><div><h5>Fine-tuning</h5>Bake data, style and behaviour into the model itself.</div></div>
+<p>Frameworks like LangChain simplify the calls; break problems into smaller steps and evaluate each flow.</p>
+<h4>3 · Operate (MLOps)</h4>
+<p>Containers and orchestrators like <b>Kubernetes</b> for deployment, autoscaling and load balancing; <b>vLLM</b> as a production model server. Many teams go hybrid: several models, on-prem plus cloud. Then benchmark, monitor and handle exceptions.</p>
+<p class="tk"><span>In one line</span>Prototype fast, ground it in your data, then run it like any production service.</p>
+</div></section>
+
+<!-- ============ CH 17 ============ -->
+<section class="pg il" data-ch="17"><div class="sc">
+<div><p class="kick">Chapter 17 · Build the app</p><h3>A request through Flask</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="A browser request travels to a Flask route, renders a Jinja template and returns 200 OK">
+<rect x="0" y="0" width="380" height="78" rx="10" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<path d="M0,28 H380" stroke="var(--ink)"/><g fill="var(--line)"><circle cx="14" cy="14" r="5"/><circle cx="30" cy="14" r="5"/><circle cx="46" cy="14" r="5"/></g>
+<rect x="64" y="6" width="300" height="16" rx="8" fill="var(--sand)"/><text x="76" y="19" class="f13 m">localhost:5000/hello/Ada</text>
+<text x="16" y="60" class="f20 b7 ai" style="--d:4.2s">Hello, Ada!</text>
+<text x="196" y="102" class="f13 b6 m">GET /hello/Ada</text>
+<rect x="0" y="114" width="380" height="186" rx="12" fill="var(--blue2)"/>
+<text x="14" y="138" class="b7">Flask app</text>
+<g class="m f13">
+<text x="14" y="166">@app.route('/')</text><text x="366" y="166" class="end mu">home()</text>
+<rect class="ai" style="--d:1.2s" x="6" y="174" width="368" height="28" rx="6" fill="var(--coral2)" stroke="var(--coral)"/>
+<text x="14" y="193">@app.route('/hello/&lt;name&gt;')</text><text x="366" y="193" class="end b7 co">hello(name)</text>
+<text x="14" y="224" class="mu">render_template('hello.html', name=name)</text>
+<rect x="14" y="236" width="352" height="50" rx="8" fill="#fff" stroke="var(--ink)"/>
+<text x="26" y="256" class="mu">hello.html (Jinja)</text>
+<text x="26" y="276">&lt;h1&gt;Hello, <tspan class="bl b7">{{ name }}</tspan>!&lt;/h1&gt;</text>
+</g>
+<rect x="0" y="320" width="196" height="40" rx="20" fill="var(--ink)"/><text x="98" y="345" class="mid wh b7 f14">200 OK · Hello, Ada!</text>
+<g class="ln" stroke-width="1.4"><path d="M190,80 V112" marker-end="url(#ah)"/><path d="M98,300 V318" marker-end="url(#ah)"/></g>
+<path d="M200,340 C300,340 378,320 378,250 V90" class="lb dsh" stroke-width="2" marker-end="url(#ahb)"/>
+<circle r="7" fill="var(--coral)" stroke="#fff" stroke-width="2"><animateMotion dur="5s" repeatCount="indefinite" path="M190,80 V188 H300 V262 H98 V340 H200 C300,340 378,320 378,250 V90"/></circle>
+<g class="f13 b6">
+<rect x="0" y="378" width="88" height="34" rx="8" fill="#e3f5e8"/><text x="44" y="400" class="mid">200 OK</text>
+<rect x="96" y="378" width="88" height="34" rx="8" fill="var(--sand)"/><text x="140" y="400" class="mid">400 bad</text>
+<rect x="192" y="378" width="88" height="34" rx="8" fill="var(--sand)"/><text x="236" y="400" class="mid">404 missing</text>
+<rect x="288" y="378" width="92" height="34" rx="8" fill="var(--coral2)"/><text x="334" y="400" class="mid">500 error</text>
+</g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="17"><div class="sc">
+<p class="kick">Chapter 17 · Build the app</p>
+<h2>Flask in one spread</h2>
+<p class="lead">Flask is a Python <b>micro-framework</b>: a tiny core with no fixed set of tools, extended with whatever you need. It began as an April Fools’ joke by Armin Ronacher (the video says 2004; Flask actually appeared in 2010).</p>
+<pre><code><span class="k">from</span> flask <span class="k">import</span> Flask
+app = Flask(__name__)
+
+@app.route(<span class="st">'/'</span>)
+<span class="k">def</span> hello_world():
+    <span class="k">return</span> <span class="st">'Hello, World!'</span>
+
+<span class="k">if</span> __name__ == <span class="st">'__main__'</span>:
+    app.run(debug=<span class="k">True</span>)</code></pre>
+<p><b>Built in:</b> development server, debugger with interactive tracebacks, logging, testing (pytest, coverage), request and response objects, static files, Jinja templates, dynamic routes for every HTTP method, global error handlers and sessions.</p>
+<table class="tb"><tbody>
+<tr><th>Werkzeug</th><td>WSGI: the standard app-to-server interface</td></tr>
+<tr><th>Jinja</th><td>Renders templates</td></tr>
+<tr><th>MarkupSafe</th><td>Escapes untrusted input against injection</td></tr>
+<tr><th>ItsDangerous</th><td>Signs data; protects the session cookie</td></tr>
+<tr><th>Click</th><td>The <code>flask</code> command line</td></tr>
+</tbody></table>
+<p><b>Extensions:</b> Flask-SQLAlchemy, Flask-Migrate, Flask-User, Flask-CORS, Flask-Mail, Flask-Admin, Flask-Uploads, Marshmallow, Celery.</p>
+<p><b>Setup:</b> make a virtual environment (<code>python -m venv</code>), then <code>pip install Flask==2.2.2</code> (Python 3.7+). Pin versions so dev, staging and production match.</p>
+<div class="eg"><b>Coming from Java</b><code>@app.route</code> plays the part of Spring’s <code>@RequestMapping</code>, and WSGI is roughly Python’s Servlet API. Flask is minimal and pick-your-parts; <b>Django</b> is the full-stack, opinionated, batteries-included option.</div>
+<p class="tk"><span>In one line</span>@app.route maps a URL to a function, and what the function returns is the response.</p>
+</div></section>
+
+<!-- ============ CH 18 ============ -->
+<section class="pg il" data-ch="18"><div class="sc">
+<div><p class="kick">Chapter 18 · Build the app</p><h3>Flask is the door, LangChain the kitchen</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="A web form posts to a Flask route that runs a prompt, model and JSON parser chain and returns JSON">
+<rect x="0" y="0" width="380" height="88" rx="12" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<text x="14" y="24" class="f13 b7">Your web page</text>
+<rect x="14" y="34" width="120" height="40" rx="8" fill="var(--sand)"/><text x="24" y="50" class="f13 mu">model</text>
+<g class="f14 b7"><text x="24" y="67" class="cy cy3 rest" style="--t:9s">Granite</text><text x="24" y="67" class="cy cy3" style="--t:9s;--d:3s">Llama 3</text><text x="24" y="67" class="cy cy3" style="--t:9s;--d:6s">Mixtral</text></g>
+<rect x="142" y="34" width="160" height="40" rx="8" fill="var(--sand)"/><text x="152" y="50" class="f13 mu">question</text><text x="152" y="67" class="f14 b6">What is RAG?</text>
+<rect x="310" y="34" width="56" height="40" rx="8" fill="var(--blue)"/><text x="338" y="59" class="mid wh b7 f14">Ask</text>
+<path d="M190,90 V118" class="ln" marker-end="url(#ah)"/><text x="200" y="110" class="f13 m b6">POST /generate</text>
+<rect x="0" y="124" width="380" height="166" rx="12" fill="var(--blue2)"/>
+<text x="14" y="148" class="b7">Flask route /generate</text>
+<rect x="10" y="164" width="104" height="58" rx="10" fill="var(--blue)"/><text x="62" y="189" class="mid wh b7 f14">Prompt</text><text x="62" y="207" class="mid wh f13">template</text>
+<rect x="138" y="164" width="104" height="58" rx="10" fill="var(--ink)"/><text x="190" y="189" class="mid wh b7 f14">LLM</text>
+<g class="f13" fill="#cdd3ff"><text x="190" y="207" class="mid cy cy3 rest" style="--t:9s">granite</text><text x="190" y="207" class="mid cy cy3" style="--t:9s;--d:3s">llama-3</text><text x="190" y="207" class="mid cy cy3" style="--t:9s;--d:6s">mixtral</text></g>
+<rect x="266" y="164" width="104" height="58" rx="10" fill="var(--coral)"/><text x="318" y="189" class="mid wh b7 f14">JSON</text><text x="318" y="207" class="mid wh f13">parser</text>
+<g class="b7 bl" style="font-size:26px"><text x="126" y="202" class="mid">|</text><text x="254" y="202" class="mid">|</text></g>
+<text x="14" y="252" class="f13"><tspan class="b7">try</tspan> chain.invoke(…) → <tspan class="m">200</tspan></text>
+<text x="14" y="274" class="f13"><tspan class="b7 co">except</tspan> → <tspan class="m">{"error": …}, 500</tspan></text>
+<circle r="7" fill="var(--coral)" stroke="#fff" stroke-width="2"><animateMotion dur="5s" repeatCount="indefinite" path="M190,90 V140 H62 V193 H318 V306"/></circle>
+<path d="M318,222 V304" class="ln" marker-end="url(#ah)"/>
+<rect x="0" y="310" width="380" height="106" rx="12" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<g class="m f13 ai" style="--d:2.6s"><text x="14" y="336">{</text><text x="28" y="358"><tspan class="bl">"answer"</tspan>: <tspan class="co">"RAG retrieves documents</tspan></text><text x="28" y="376" class="co">  and adds them to the prompt"</text><text x="28" y="396"><tspan class="bl">"confidence"</tspan>: <tspan class="co">"high"</tspan></text><text x="14" y="412">}</text></g>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="18"><div class="sc">
+<p class="kick">Chapter 18 · Build the app</p>
+<h2>Build it: a GenAI web app</h2>
+<p class="lead">The course’s capstone: a Flask page where you choose a model, ask a question and get a structured JSON answer back.</p>
+<pre><code><span class="k">from</span> flask <span class="k">import</span> Flask, request, jsonify
+<span class="k">from</span> langchain_core.prompts <span class="k">import</span> PromptTemplate
+<span class="k">from</span> langchain_core.output_parsers <span class="k">import</span> JsonOutputParser
+<span class="k">from</span> langchain_ibm <span class="k">import</span> WatsonxLLM
+
+app = Flask(__name__)
+prompt = PromptTemplate.from_template(
+  <span class="st">"Answer in JSON with keys 'answer' and "</span>
+  <span class="st">"'confidence'.\nQuestion: {question}"</span>)
+
+<span class="k">def</span> chain_for(model_id):
+    llm = WatsonxLLM(model_id=model_id, url=URL,
+        project_id=PROJECT_ID,
+        params={<span class="st">"max_new_tokens"</span>: 256, <span class="st">"temperature"</span>: 0.2})
+    <span class="k">return</span> prompt | llm | JsonOutputParser()
+
+@app.route(<span class="st">"/generate"</span>, methods=[<span class="st">"POST"</span>])
+<span class="k">def</span> generate():
+    data = request.get_json()
+    <span class="k">try</span>:
+        out = chain_for(data[<span class="st">"model"</span>]).invoke(
+            {<span class="st">"question"</span>: data[<span class="st">"question"</span>]})
+        <span class="k">return</span> jsonify(out), 200
+    <span class="k">except</span> Exception <span class="k">as</span> e:
+        <span class="k">return</span> jsonify({<span class="st">"error"</span>: str(e)}), 500</code></pre>
+<h4>Checklist from the labs</h4>
+<ul><li>Virtual environment, pinned libraries (flask, langchain, ibm-watsonx-ai)</li><li>Template-based prompts</li><li><b>Model-specific format tokens</b>: Llama 3 uses header tokens like <code>&lt;|begin_of_text|&gt;</code>, Mixtral wraps turns in <code>[INST] … [/INST]</code>, Granite has its own role tokens</li><li>Error handling with clear status codes</li><li>Send the same prompt to each model and compare</li></ul>
+<p class="tk"><span>In one line</span>One route, one chain: prompt | model | JSON parser.</p>
+</div></section>
+
+<!-- ============ CH 19 ============ -->
+<section class="pg il" data-ch="19"><div class="sc">
+<div><p class="kick">Chapter 19 · What comes next</p><h3>Look it up, then answer</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="RAG: a question is embedded, its nearest document chunks are retrieved and added to the prompt, and the model answers with a citation">
+<rect x="0" y="0" width="380" height="38" rx="19" fill="var(--ink)"/><text x="18" y="25" class="wh f14 b6">Q: What is our refund window?</text>
+<path d="M110,40 V58" class="ln" marker-end="url(#ah)"/><text x="120" y="54" class="f13 mu">embed</text>
+<rect x="0" y="62" width="230" height="196" rx="12" fill="var(--sand)"/>
+<text x="12" y="84" class="f13 b7">1 Retrieve · vector space</text>
+<g id="vdots"></g>
+<circle class="pulse" cx="124" cy="170" r="40" fill="var(--coral)" fill-opacity=".1" stroke="var(--coral)" stroke-width="1.5" stroke-dasharray="4 4"/>
+<path d="M124,158 l3.6,7.6 8.4,1 -6.2,5.8 1.6,8.2 -7.4,-4.2 -7.4,4.2 1.6,-8.2 -6.2,-5.8 8.4,-1z" fill="var(--coral)" stroke="var(--ink)"/>
+<g class="f13">
+<g class="ai" style="--d:.8s"><rect x="244" y="74" width="136" height="50" rx="8" fill="#fff" stroke="var(--coral)" stroke-width="1.5"/><text x="256" y="95" class="b7">[1] refund policy</text><text x="256" y="113" class="mu">“…within 30 days…”</text></g>
+<g class="ai" style="--d:1.2s"><rect x="244" y="132" width="136" height="50" rx="8" fill="#fff" stroke="var(--coral)" stroke-width="1.5"/><text x="256" y="153" class="b7">[2] returns FAQ</text><text x="256" y="171" class="mu">“…receipt needed…”</text></g>
+<g class="ai" style="--d:1.6s"><rect x="244" y="190" width="136" height="50" rx="8" fill="#fff" stroke="var(--coral)" stroke-width="1.5"/><text x="256" y="211" class="b7">[3] terms §7</text><text x="256" y="229" class="mu">“…store credit…”</text></g>
+</g>
+<text x="312" y="258" class="mid f13 b6">top 3 chunks</text>
+<rect x="0" y="274" width="380" height="64" rx="12" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>
+<text x="12" y="294" class="f13 b7">2 Augment · the prompt</text>
+<text x="12" y="314" class="m f13"><tspan class="co">Context:</tspan> [1] [2] [3]</text><text x="12" y="331" class="m f13"><tspan class="bl">Question:</tspan> What is our refund window?</text>
+<path d="M190,340 V356" class="ln" marker-end="url(#ah)"/>
+<g class="ai" style="--d:2.4s"><rect x="0" y="360" width="380" height="58" rx="12" fill="var(--blue)"/><text x="12" y="381" class="f13 b7" fill="#cdd3ff">3 Generate · grounded answer</text><text x="12" y="404" class="wh f17 b6">Refunds within 30 days of delivery [1].</text></g>
+</svg></div>
+<p class="cap">Sample documents and answer, for illustration.</p>
+</div></section>
+
+<section class="pg tx" data-ch="19"><div class="sc">
+<p class="kick">Chapter 19 · What comes next</p>
+<h2>RAG: look it up first</h2>
+<p class="lead">An LLM only knows its training data, and it can invent facts (hallucinate). Retrieval-augmented generation fetches the right information before answering.</p>
+<h4>Before any question: indexing</h4>
+<p>Split documents into chunks → turn each into an <b>embedding</b> (a list of numbers that captures meaning) → store them in a <b>vector database</b>.</p>
+<h4>For each question</h4>
+<ol><li><b>Retrieve</b>: embed the question and find the nearest chunks by similarity (top-k). FAISS, Chroma, Pinecone and Weaviate do this.</li><li><b>Augment</b>: paste those chunks into the prompt as context.</li><li><b>Generate</b>: the LLM answers from that context, and can cite it.</li></ol>
+<table class="tb"><thead><tr><th></th><th>RAG</th><th>Fine-tuning</th></tr></thead><tbody>
+<tr><th>Changes</th><td>What the model knows right now</td><td>How the model behaves</td></tr>
+<tr><th>Update</th><td>Add a document</td><td>Retrain</td></tr>
+<tr><th>Sources</th><td>Can cite them</td><td>Can’t</td></tr>
+</tbody></table>
+<p class="note">Next in the certificate: course 2 builds RAG with LangChain, Gradio and LlamaIndex; course 3 covers vector databases with ChromaDB; course 4 covers advanced retrievers with FAISS.</p>
+<p class="tk"><span>In one line</span>Look it up, paste it in, then answer.</p>
+</div></section>
+
+<!-- ============ CH 20 ============ -->
+<section class="pg il" data-ch="20"><div class="sc">
+<div><p class="kick">Chapter 20 · What comes next</p><h3>A team of agents</h3></div>
+<div class="fig"><svg viewBox="0 0 380 420" role="img" aria-label="Researcher, writer and critic agents pass a draft around, coordinated by an orchestrator">
+<path id="tri" d="M74,118 L306,118 L190,318 Z" class="lb dsh" stroke-width="2"/>
+<g class="lm dsh"><path d="M190,190 L74,118"/><path d="M190,190 L306,118"/><path d="M190,190 L190,318"/></g>
+<circle cx="190" cy="196" r="44" fill="var(--ink)"/><text x="190" y="194" class="mid wh b7 f14">LangGraph</text><text x="190" y="212" class="mid f13" fill="#cdd3ff">orchestrator</text>
+<g><rect x="40" y="70" width="68" height="58" rx="14" fill="var(--blue)" stroke="var(--ink)" stroke-width="1.5"/><path d="M74,70 V56" stroke="var(--ink)" stroke-width="2"/><circle cx="74" cy="52" r="5" fill="var(--coral)"/><circle cx="60" cy="96" r="7" fill="#fff"/><circle cx="88" cy="96" r="7" fill="#fff"/><circle cx="60" cy="96" r="3" fill="var(--ink)"/><circle cx="88" cy="96" r="3" fill="var(--ink)"/><path d="M62,114 h24" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="112" cy="58" r="10" fill="#fff" stroke="var(--ink)" stroke-width="2"/><path d="M119,65 l8,8" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></g>
+<g><rect x="272" y="70" width="68" height="58" rx="14" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.5"/><path d="M306,70 V56" stroke="var(--ink)" stroke-width="2"/><circle cx="306" cy="52" r="5" fill="var(--blue)"/><circle cx="292" cy="96" r="7" fill="#fff"/><circle cx="320" cy="96" r="7" fill="#fff"/><circle cx="292" cy="96" r="3" fill="var(--ink)"/><circle cx="320" cy="96" r="3" fill="var(--ink)"/><path d="M294,112 q12,8 24,0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M346,46 l14,-14 6,6 -14,14 -8,2z" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/></g>
+<g><rect x="156" y="300" width="68" height="58" rx="14" fill="var(--blue2)" stroke="var(--ink)" stroke-width="1.5"/><path d="M190,300 V286" stroke="var(--ink)" stroke-width="2"/><circle cx="190" cy="282" r="5" fill="var(--coral)"/><circle cx="176" cy="326" r="7" fill="#fff" stroke="var(--ink)"/><circle cx="204" cy="326" r="7" fill="#fff" stroke="var(--ink)"/><circle cx="176" cy="326" r="3" fill="var(--ink)"/><circle cx="204" cy="326" r="3" fill="var(--ink)"/><path d="M178,344 h24" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="236" cy="290" r="11" fill="#e3f5e8" stroke="var(--ink)" stroke-width="1.5"/><path d="M231,290 l4,4 7,-8" fill="none" stroke="var(--ink)" stroke-width="2.2"/></g>
+<g><use href="#doc"/><animateMotion dur="7s" repeatCount="indefinite" path="M74,118 L306,118 L190,318 Z"/></g>
+<g class="f13"><text x="74" y="150" class="mid b7">Researcher</text><text x="74" y="166" class="mid mu">gathers facts</text>
+<text x="306" y="150" class="mid b7">Writer</text><text x="306" y="166" class="mid mu">drafts</text>
+<text x="190" y="378" class="mid b7">Critic</text><text x="190" y="394" class="mid mu">reviews, sends back</text></g>
+<text x="190" y="20" class="mid f14 b6">CrewAI · AG2 (AutoGen) · BeeAI · LangGraph</text>
+</svg></div>
+</div></section>
+
+<section class="pg tx" data-ch="20"><div class="sc">
+<p class="kick">Chapter 20 · What comes next</p>
+<h2>Agents working together</h2>
+<p class="lead"><b>Agentic AI</b> means systems that reason, plan and carry out tasks on their own using tools. A <b>multi-agent system</b> splits the work among specialists.</p>
+<h4>A common pattern</h4>
+<p>A <b>researcher</b> gathers facts, a <b>writer</b> drafts, a <b>critic</b> reviews and sends it back until it passes. An orchestrator decides who acts next, and the loop can cycle, which a plain chain can’t do.</p>
+<table class="tb"><tbody>
+<tr><th>LangGraph</th><td>Stateful graphs with cycles; LCEL inside the nodes</td></tr>
+<tr><th>CrewAI</th><td>Role-based crews of agents</td></tr>
+<tr><th>AG2 (AutoGen)</th><td>Agents that solve tasks by conversing</td></tr>
+<tr><th>BeeAI</th><td>Lightweight, production-ready multi-agent systems</td></tr>
+</tbody></table>
+<p><b>ReAct</b> (reason + act) is the think → act → observe loop from chapter 14, used inside each agent.</p>
+<h4>Also on the road ahead</h4>
+<p><b>Multimodal AI</b>: Whisper for speech-to-text, DALL-E for images, image captioning and multimodal search. <b>Function calling</b>: models that return structured tool calls you execute.</p>
+<p class="tk"><span>In one line</span>Give each agent one job, and a graph to pass the work around.</p>
+</div></section>
+
+<!-- ============ CH 21 ============ -->
+<section class="pg il" data-ch="21"><div class="sc">
+<style>
+.quiz{display:grid;gap:10px}
+.qz{border:1.5px solid var(--ink);border-radius:12px;padding:10px 12px;background:#fff}
+.qz p{font-weight:600;margin:0 0 7px;font-size:14.5px}
+.qz .opts{display:flex;flex-wrap:wrap;gap:6px}
+.qz button{font:500 14px Inter,sans-serif;min-height:38px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--sand);color:var(--ink);cursor:pointer}
+.qz button:hover{border-color:var(--ink)}
+.qz button.ok{background:#e3f5e8;border-color:#2f7a46}
+.qz button.no{background:var(--coral2);border-color:var(--coral);text-decoration:line-through}
+.qz small[hidden]{display:none}.qz small{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
+.score{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600}
+.score b{font:700 22px Spectral,Georgia,serif;color:#ffb4a1}
+.score button{font:600 14px Inter,sans-serif;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid #fff;background:transparent;color:#fff;cursor:pointer}
+</style>
+<div><p class="kick">Chapter 21 · Check yourself</p><h3>Ten quick questions</h3></div>
+<div class="score"><span>Score <b id="qs">0 / 10</b></span><button id="qreset">Reset</button></div>
+<div class="quiz" id="quiz"></div>
+</div></section>
+
+<section class="pg tx" data-ch="21"><div class="sc">
+<style>.gl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;font-size:14px;margin:0}.gl dt{font-weight:700;white-space:nowrap}.gl dd{margin:0;padding-bottom:5px;border-bottom:1px solid var(--line)}@container (max-width:420px){.gl{grid-template-columns:minmax(0,1fr)}.gl dd{padding-bottom:7px}}</style>
+<p class="kick">Chapter 21 · Glossary</p>
+<h2>Words to know</h2>
+<dl class="gl">
+<dt>LLM</dt><dd>Model trained on huge amounts of text to understand and generate language</dd>
+<dt>Token</dt><dd>A chunk of text (word or word-piece) the model reads and writes</dd>
+<dt>Prompt template</dt><dd>Reusable prompt with <code>{placeholders}</code></dd>
+<dt>Zero / few-shot</dt><dd>Prompting with no examples / a handful of examples</dd>
+<dt>Chain of thought</dt><dd>Asking for step-by-step reasoning</dd>
+<dt>Hallucination</dt><dd>A confident but made-up answer; reduce it with RAG, fine-tuning and constraints</dd>
+<dt>Embedding</dt><dd>Numbers that capture meaning, so similar things sit close together</dd>
+<dt>Vector database</dt><dd>Stores embeddings for similarity search (Chroma, Pinecone, FAISS)</dd>
+<dt>Retriever</dt><dd>Fetches relevant chunks for a query</dd>
+<dt>RAG</dt><dd>Retrieve, augment the prompt, generate</dd>
+<dt>Runnable</dt><dd>Any LangChain part with <code>.invoke()</code>; chained with <code>|</code></dd>
+<dt>Output parser</dt><dd>Turns model text into JSON, CSV, lists</dd>
+<dt>Agent</dt><dd>LLM that chooses actions and calls tools in a loop</dd>
+<dt>Orchestration</dt><dd>Coordinating several AI components (LangChain, LlamaIndex, LangGraph)</dd>
+<dt>Fine-tuning</dt><dd>Further training on your data; LoRA and QLoRA make it cheaper</dd>
+<dt>SLM</dt><dd>Small language model: faster, narrower</dd>
+<dt>MoE</dt><dd>Mixture of experts: a router activates a few sub-networks per token</dd>
+<dt>MLOps</dt><dd>Deploying, scaling and monitoring models in production</dd>
+<dt>WSGI</dt><dd>Python’s standard web app-to-server interface</dd>
+</dl>
+</div></section>
+
+<!-- ============ BACK COVER ============ -->
+<section class="pg back" data-ch="back"><div class="sc">
+<h2>Ten ideas to keep</h2>
+<ol>
+<li><b>Generative AI makes</b>; discriminative AI sorts.</li>
+<li>One <b>foundation model</b>, many jobs: tune it or prompt it.</li>
+<li>A prompt = <b>instruction, context, input, output indicator</b>.</li>
+<li><b>Few-shot</b> examples steer format without training.</li>
+<li><b>Step by step</b>, then let answers vote.</li>
+<li><b>Templates</b> in, <b>parsers</b> out.</li>
+<li><b>prompt | llm | parser</b>; a dict runs in parallel.</li>
+<li><b>Agents</b>: the model decides, tools act, loop.</li>
+<li>Start with a <b>big model</b>, then shrink; keep testing.</li>
+<li><b>Flask route + LangChain chain</b> = a GenAI web app.</li>
+</ol>
+<svg viewBox="0 0 380 150" style="flex:1;min-height:120px;width:100%;margin:12px 0" role="img" aria-label="The road ahead: RAG, vector databases, retrievers, multimodal and agents">
+<path d="M14,120 C50,120 60,74 88,74 S120,40 140,40 S190,96 214,96 S270,94 292,94 S350,30 366,30" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/>
+<circle r="7" fill="#ff5b3a"><animateMotion dur="7s" repeatCount="indefinite" path="M14,120 C50,120 60,74 88,74 S120,40 140,40 S190,96 214,96 S270,94 292,94 S350,30 366,30"/></circle>
+<g font-size="13" font-weight="600" fill="#fff"><circle cx="14" cy="120" r="6" fill="#ff5b3a"/><text x="14" y="144">you</text>
+<circle cx="88" cy="74" r="5" fill="#fff"/><text x="98" y="80">RAG</text>
+<circle cx="140" cy="40" r="5" fill="#fff"/><text x="140" y="26" text-anchor="middle">vector DBs</text>
+<circle cx="214" cy="96" r="5" fill="#fff"/><text x="214" y="124" text-anchor="middle">retrievers</text>
+<circle cx="292" cy="94" r="5" fill="#fff"/><text x="292" y="122" text-anchor="middle">multimodal</text>
+<circle cx="366" cy="30" r="6" fill="#fff"/><text x="366" y="16" text-anchor="end">agents</text></g>
+</svg>
+<p class="cvf">Next stop: RAG, vector databases and agents.</p>
+</div></section>
+
+</div>
+
+<script>
+{
+const $=q=>document.querySelector(q);
+const book=$('#book'),stage=$('#stage'),src=$('#src');
+const pages=[...src.children].filter(e=>e.classList.contains('pg'));
+const N=pages.length;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- generated drawings ---------- */
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const K={blue:['#6d7bff','#2a3cff','#1b29c4'],ink:['#4a4c58','#2a2b33','#121318'],coral:['#ff8d72','#ff5b3a','#d8411f'],sand:['#faf6ee','#ece4d3','#d8ccb3'],blue2:['#f1f3ff','#dfe3ff','#c2caff'],coral2:['#fff2ed','#ffe3db','#ffc6b6']};
+const iso=(bx,by,w,d,h,c)=>{const C=.866,F=[bx,by],R=[bx+w*C,by-w*.5],L=[bx-d*C,by-d*.5],B=[bx+w*C-d*C,by-(w+d)*.5],u=p=>[p[0],p[1]-h],P=a=>a.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' '),st='stroke="#17181f" stroke-width="1.3" stroke-linejoin="round"';return `<polygon points="${P([F,R,u(R),u(F)])}" fill="${c[2]}" ${st}/><polygon points="${P([F,L,u(L),u(F)])}" fill="${c[1]}" ${st}/><polygon points="${P([u(F),u(R),u(B),u(L)])}" fill="${c[0]}" ${st}/>`};
+const put=(id,html)=>{const g=document.getElementById(id);if(g)g.innerHTML=html};
+try{
+let nz='';for(let r=0;r<6;r++)for(let c=0;c<8;c++)nz+=`<rect class="nz" style="--d:${(rnd()*2.4).toFixed(2)}s" x="${(c*19.25).toFixed(2)}" y="${r*17}" width="19.6" height="17.4" fill="${rnd()<.5?'#17181f':'#8e9bff'}"/>`;put('nzg',nz);
+let ap='';for(let i=0;i<30;i++){const x=14+(i%10)*24,y=44+Math.floor(i/10)*26;const cl=i<7?'':i<22?'sold':'fresh';ap+=`<use href="#apple" x="${x}" y="${y}" class="${cl}"/>`}put('apples',ap);
+put('fmblock',iso(196,384,58,58,70,K.blue)+'<text x="196" y="300" class="mid wh b7 f14">LLM</text>');
+const bl=[[58,166,K.blue,.2],[178,166,K.ink,.5],[298,166,K.coral,.8],[58,306,K.sand,1.4],[178,306,K.blue2,1.7],[298,306,K.coral2,2]];
+put('lcblocks',bl.map(([x,y,c,d])=>`<g class="drop" style="--d:${d}s">${iso(x,y,40,40,36,c)}</g>`).join(''));
+let mo='';const ex=[];for(let k=0;k<8;k++){const x=k<4?196:290,y=268+(k%4)*38;ex.push([x,y]);mo+=`<path d="M148,335 C170,335 172,${y+15} ${x},${y+15}" class="lm" stroke-width="1"/><rect x="${x}" y="${y}" width="86" height="30" rx="7" fill="var(--sand)"/><text x="${x+43}" y="${y+20}" class="mid f13">expert ${k+1}</text>`}
+[[1,6],[3,4],[0,7]].forEach((pr,ph)=>{mo+=`<g class="cy cy3${ph?'':' rest'}" style="--t:6s;--d:${ph*2}s">`+pr.map(k=>{const[x,y]=ex[k];return `<path d="M148,335 C170,335 172,${y+15} ${x},${y+15}" class="lc" stroke-width="2.5"/><rect x="${x}" y="${y}" width="86" height="30" rx="7" fill="var(--coral)"/><text x="${x+43}" y="${y+20}" class="mid f13 wh b7">expert ${k+1}</text>`}).join('')+'</g>'});put('moe',mo);
+const sp=[[70,16,K.sand],[180,76,K.blue2],[290,136,K.blue]];
+put('steps',sp.map(([x,h,c])=>iso(x,338,60,60,h,c)).join('')+
+ `<g><circle cx="70" cy="282" r="10" fill="var(--coral)" stroke="var(--ink)" stroke-width="1.3"/><rect x="65" y="291" width="10" height="7" rx="2" fill="var(--ink)"/></g>`+
+ `<g><ellipse cx="180" cy="212" rx="14" ry="5" fill="var(--blue)" stroke="var(--ink)"/><path d="M166,212 v16 a14,5 0 0,0 28,0 v-16" fill="var(--blue)" stroke="var(--ink)"/><ellipse cx="180" cy="212" rx="14" ry="5" fill="#6d7bff" stroke="var(--ink)"/></g>`+
+ `<g><circle cx="290" cy="152" r="14" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/>${Array.from({length:7},(_,k)=>{const a=k/7*Math.PI*2;return `<path d="M290,152 L${(290+Math.sin(a)*11).toFixed(1)},${(152-Math.cos(a)*11).toFixed(1)}" stroke="var(--blue)" stroke-width="2"/>`}).join('')}<circle cx="290" cy="152" r="3.5" fill="var(--blue)"/></g>`);
+let vd='';const near=[[104,152],[148,184],[112,198]];for(let i=0;i<40;i++){const x=14+rnd()*204,y=96+rnd()*152;if(Math.hypot(x-124,y-170)<46)continue;vd+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="var(--blue)" fill-opacity=".55"/>`}
+near.forEach(([x,y],i)=>vd+=`<path d="M124,170 L${x},${y}" class="lc" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="6" fill="var(--coral)" stroke="var(--ink)"/><text x="${x+9}" y="${y+4}" class="f13 b7">${i+1}</text>`);put('vdots',vd);
+}catch(e){}
+
+/* ---------- interactive pages ---------- */
+try{
+const SH={0:['The sentence expresses fear and anxiety, probably from watching a horror film.','No examples: it guesses the format and writes a whole sentence.'],1:['fear','One example: it copies the pattern and gives just a label.'],3:['fear','With a few examples it copies the exact format: one lower-case word.']};
+document.querySelectorAll('[data-shot]').forEach(b=>b.addEventListener('click',()=>{const n=b.dataset.shot;$('#pcard').dataset.n=n;document.querySelectorAll('[data-shot]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#sh-out').textContent=SH[n][0];$('#sh-why').textContent=SH[n][1];$('#sh-n').textContent=n}));
+const ia=$('#i-adj'),ic=$('#i-con'),to=$('#t-out');
+const em=t=>{const e=document.createElement('em');e.textContent=t;return e};
+const fill=()=>to.replaceChildren('Tell me a ',em(ia.value.trim()||'{adjective}'),' joke about ',em(ic.value.trim()||'{content}'),'.');
+ia.addEventListener('input',fill);ic.addEventListener('input',fill);
+document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>{ia.value=b.dataset.a;ic.value=b.dataset.c;fill()}));
+const tr=$('#temp'),tv=$('#tv'),tw=$('#tw');
+const tset=()=>{const v=+tr.value;tv.textContent=v.toFixed(1);tw.textContent=v<.4?'blowing from the north.':v<1?'blowing gently through the trees.':'whispering secrets and stories to anyone who cares to listen.'};
+tr.addEventListener('input',tset);tset();
+const Q=[['A spam filter is an example of…',['discriminative AI','generative AI','a diffusion model'],0,'It sorts emails into classes.'],
+['Which family trains a generator against a discriminator?',['VAE','GAN','transformer'],1,'Generative adversarial networks, 2014.'],
+['“Sentiment:” at the end of a prompt is the…',['context','instruction','output indicator'],2,'It marks where the answer goes.'],
+['Few-shot prompting changes the model’s weights.',['true','false'],1,'The examples live only in the prompt.'],
+['better → good is…',['stemming','lemmatisation','tokenisation'],1,'A dictionary root; stemming would give “bet”.'],
+['In LCEL, a plain dict inside a chain becomes…',['RunnableParallel','RunnableLambda','RunnableSequence'],0,'Each key runs on the same input at once.'],
+['What does an agent’s LLM actually do?',['runs the tools','decides the next action, as text','stores memory'],1,'The framework executes the tool and reports back.'],
+['The suggested way to pick a model:',['start small, then grow','start large, then try smaller','pick one forever'],1,'Then keep testing and governing it.'],
+['Which Flask dependency protects the session cookie?',['Jinja','Click','ItsDangerous'],2,'It signs data so tampering shows.'],
+['RAG improves answers by…',['retraining the model','adding retrieved text to the prompt','raising the temperature'],1,'Retrieve, augment, generate.']];
+const qz=$('#quiz'),qs=$('#qs');let score=0;
+const qrender=()=>{score=0;qs.textContent='0 / '+Q.length;qz.replaceChildren(...Q.map(([q,o,a,w],i)=>{const d=document.createElement('div');d.className='qz';const p=document.createElement('p');p.textContent=(i+1)+'. '+q;const os=document.createElement('div');os.className='opts';const sm=document.createElement('small');sm.hidden=true;sm.textContent=w;o.forEach((t,j)=>{const b=document.createElement('button');b.textContent=t;b.addEventListener('click',()=>{if(d.dataset.done)return;d.dataset.done=1;os.children[a].classList.add('ok');if(j!==a)b.classList.add('no');else score++;qs.textContent=score+' / '+Q.length;sm.hidden=false});os.appendChild(b)});d.append(p,os,sm);return d}))};
+qrender();$('#qreset').addEventListener('click',qrender);
+}catch(e){}
+
+/* ---------- the book ---------- */
+pages.forEach((p,i)=>{p.inert=true;if(i>0&&i<N-1){const n=document.createElement('span');n.className='pn';n.textContent=i;p.appendChild(n)}});
+const smil=(p,on)=>p.querySelectorAll(':scope svg').forEach(v=>{if(v.ownerSVGElement)return;try{if(on&&!reduce){v.setCurrentTime(0);v.unpauseAnimations()}else{v.pauseAnimations();if(on)v.setCurrentTime(1.3)}}catch(e){}});
+pages.forEach(p=>smil(p,false));
+const toc=$('#toc');
+const opts=[[0,'Cover'],[1,'How it works · Contents']];
+pages.forEach((p,i)=>{if(p.classList.contains('il')){const k=+p.dataset.ch;const h=p.querySelector('h3');opts.push([i,k+'. '+(h?h.textContent:'')])}});
+opts.push([N-1,'Back cover']);
+toc.innerHTML=opts.map(([v,t])=>`<option value="${v}"></option>`).join('');
+[...toc.options].forEach((o,i)=>o.textContent=opts[i][1]);
+
+let two=null,L=0,s=0,leaves=[],tm=[];
+const zf=(i,f)=>f?i+1:L-i;
+const maxS=()=>two?L:N-1;
+const pageToS=p=>two?Math.ceil(p/2):p;
+const curPage=()=>two?(s===0?0:2*s-1):s;
+function measure(){const tp=$('.top').offsetHeight,bb=$('.bar').offsetHeight,vw=innerWidth,vh=innerHeight,av=vh-tp-bb-28,t=vw>=860&&av>=500;let pw,ph;
+ if(t){pw=Math.min(600,Math.floor((vw-72)/2));ph=Math.round(Math.min(av,pw*1.45,860))}else{pw=Math.min(560,vw-28);ph=Math.max(460,Math.min(av,900))}
+ book.style.setProperty('--pw',pw+'px');book.style.setProperty('--ph',ph+'px');return t}
+function build(){tm.forEach(clearTimeout);tm=[];pages.forEach(p=>src.appendChild(p));
+ book.innerHTML='<div class="base l"></div><div class="base r"></div>';book.className=(two?'two':'one')+' still';leaves=[];L=two?N/2:N;
+ const crn=(c,a,l)=>`<button class="crn ${c}" data-act="${a}" aria-label="${l}" tabindex="-1"></button>`;
+ for(let i=0;i<L;i++){const lf=document.createElement('div');lf.className='leaf';const fr=document.createElement('div');fr.className='face fr';const pf=two?pages[2*i]:pages[i];fr.appendChild(pf);fr.insertAdjacentHTML('beforeend',crn('nx','next','Next page')+crn('pv','prev','Previous page'));fr.classList.toggle('cv',pf.matches('.cover,.back'));
+  const bk=document.createElement('div');bk.className='face bk';if(two){const pb=pages[2*i+1];bk.appendChild(pb);bk.insertAdjacentHTML('beforeend',crn('pv','prev','Previous page'));bk.classList.toggle('cv',pb.matches('.cover,.back'))}
+  lf.append(fr,bk);book.appendChild(lf);leaves.push(lf)}
+ pages.forEach(p=>{p.classList.remove('live');p.inert=true});
+ settle();update();requestAnimationFrame(()=>requestAnimationFrame(()=>book.classList.remove('still')))}
+function settle(){tm.forEach(clearTimeout);tm=[];leaves.forEach((lf,i)=>{const f=i<s;lf.classList.toggle('fl',f);lf.classList.remove('turn');lf.style.zIndex=zf(i,f);lf.style.transitionDuration='';lf.classList.toggle('gone',!two&&f)})}
+function go(t){t=Math.max(0,Math.min(maxS(),t));if(t===s)return;settle();
+ const fwd=t>s,idx=[];if(fwd)for(let i=s;i<t;i++)idx.push(i);else for(let i=s-1;i>=t;i--)idx.push(i);
+ const n=idx.length,st=n>1?Math.min(90,900/n):0,dur=reduce?0:n>4?650:900;
+ idx.forEach((i,k)=>{const lf=leaves[i],d=reduce?0:k*st;
+  const start=()=>{lf.style.zIndex=1000+k;lf.style.transitionDuration=dur+'ms';lf.classList.remove('gone');lf.classList.add('turn');void lf.offsetWidth;lf.classList.toggle('fl',fwd)};
+  d?tm.push(setTimeout(start,d)):start();
+  tm.push(setTimeout(()=>{lf.classList.remove('turn');lf.style.zIndex=zf(i,fwd);lf.style.transitionDuration='';if(!two&&fwd)lf.classList.add('gone')},d+dur+40))});
+ s=t;update()}
+function stack(n,dir){const k=Math.min(7,Math.ceil(n/3));let a=[];for(let j=1;j<=k;j++)a.push(`${dir*j*1.4}px ${j*.5}px 0 0 ${j%2?'#e4dccb':'#f8f4ec'}`);return a.join(',')||'0 0 0 transparent'}
+function update(){const vis=two?(s===0?[0]:[2*s-1,2*s].filter(i=>i<N)):[s];
+ pages.forEach((p,i)=>{const on=vis.includes(i);if(on!==p.classList.contains('live')){p.classList.toggle('live',on);p.inert=!on;smil(p,on)}});
+ book.style.transform=two?(s===0?'translateX(calc(var(--pw) * -.5))':s===L?'translateX(calc(var(--pw) * .5))':''):'';
+ const bl=book.querySelector('.base.l'),br=book.querySelector('.base.r');
+ if(two){bl.classList.toggle('off',s===0);br.classList.toggle('off',s===L);book.style.setProperty('--rsh',stack(L-s,1));book.style.setProperty('--lsh',stack(s,-1))}else br.classList.remove('off');
+ const ms=maxS(),last=N-2;
+ $('#count').textContent=s===0?'Cover':s===ms?'Back cover':two?`Pages ${2*s-1}–${Math.min(2*s,last)} of ${last}`:`Page ${s} of ${last}`;
+ $('#prog').style.width=(s/ms*100)+'%';$('#prev').disabled=s===0;$('#next').disabled=s===ms;
+ const p0=curPage();let v=0;opts.forEach(([o])=>{if(o<=p0)v=o});toc.value=v;
+ const h=p0===0?'cover':p0>=N-1?'back':p0<3?'contents':'ch-'+Math.floor((p0-1)/2);
+ if(location.hash!=='#'+h)try{history.replaceState(null,'','#'+h)}catch(e){}}
+const fromHash=()=>{const h=location.hash,m=/^#ch-(\d+)$/.exec(h);if(m)return Math.min(N-1,2*+m[1]+1);if(h==='#contents')return 1;if(h==='#back')return N-1;return 0};
+
+two=measure();s=pageToS(fromHash());build();
+$('#prev').addEventListener('click',()=>go(s-1));
+$('#next').addEventListener('click',()=>go(s+1));
+book.addEventListener('click',e=>{const c=e.target.closest('.crn');if(c)go(s+(c.dataset.act==='next'?1:-1))});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(pageToS(+b.dataset.go))});
+toc.addEventListener('change',()=>go(pageToS(+toc.value)));
+document.addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(s+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(s-1)}else if(e.key==='Home')go(0);else if(e.key==='End')go(maxS())});
+let sx=null,sy=0;
+stage.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||e.target.closest('input,button,select,a'))return;sx=e.clientX;sy=e.clientY});
+stage.addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4)go(s+(dx<0?1:-1))});
+addEventListener('hashchange',()=>go(pageToS(fromHash())));
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const p=curPage(),t=measure();if(t!==two){two=t;s=pageToS(p);build()}},120)});
+}
+</script>
+</body>
+</html>

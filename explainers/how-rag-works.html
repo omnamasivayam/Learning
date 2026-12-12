@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How RAG Works</title>
+<meta name="claude:search" content="A two-minute animated 3D film explaining retrieval-augmented generation (RAG). Large documents split into chunks, pass through an embedding model and settle into a vector database; then a user's question travels through the app, the embedding model and the database, the nearest chunks are retrieved, a prompt is built and an LLM returns a cited answer. A live backend panel with logs runs alongside. Play, pause, scrub by chapter and drag to look around.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, cinematic but exact
+   IDEA a short explainer film on a dark screen, with the server console running beside it
+   PICTURE a 3D stage: documents, chunks, embedding ring, database cylinder, LLM; a question travels through
+   COLOUR pale pink page, near-black stage, teal for stored knowledge, claret for the question's journey
+   TYPE Libre Franklin 800 + Libre Franklin
+   LAYOUT laptop: stage 64% with captions and timeline under it, backend panel right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e4);--soft:light-dark(#5b4f4a,#b9aaa3);--card:light-dark(#fff6f2,#2a201c);--line:light-dark(#e9c3b8,#47362f);--teal:#0d7680;--claret:light-dark(#990f3d,#e0457b);--stage:#14100e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;padding-bottom:0}
+.top h1{font-size:clamp(32px,4.6vw,48px)}
+.top p{margin:0;color:var(--soft);max-width:48ch}
+.main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:960px){.main{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;height:clamp(420px,58vw,600px);border-radius:14px 14px 0 0;background:var(--stage);overflow:hidden;touch-action:none;cursor:grab;color:#f3e9e4}
+.fig:active{cursor:grabbing}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;font-size:13px;font-weight:600;white-space:nowrap;padding:3px 8px;border-radius:6px;background:rgba(20,16,14,.72);color:#f3e9e4}
+.lab.big{font-size:15px;font-weight:800}
+.lab.vec{font:13px/1.3 ui-monospace,Consolas,monospace;color:#7fe0e6;border:1px solid #0d7680}
+.lab.q{color:#fff;background:#b0124a}
+.lab.bub{white-space:normal;width:210px;font-size:14px;background:#fffaf7;color:#1a1817;border:2px solid #b0124a;transform:translate(-50%,-100%)}
+.cap{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(92%,760px);text-align:center;font-size:clamp(16px,1.9vw,20px);font-weight:600;line-height:1.35;padding:10px 16px;border-radius:10px;background:rgba(20,16,14,.82);pointer-events:none}
+.cap.fresh{animation:cin .6s ease}
+@keyframes cin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.chip{position:absolute;left:14px;top:12px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--teal);color:#fff;pointer-events:none}
+.chip.q{background:#b0124a}
+.hint{position:absolute;right:14px;top:14px;font-size:13px;color:#a89a93;pointer-events:none}
+.bar{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:12px 14px;display:grid;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#play{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:96px}
+#scrub{flex:1 1 200px;accent-color:#b0124a;height:44px}
+#time{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;color:var(--soft)}
+.chap{display:flex;gap:6px;flex-wrap:wrap}
+.chap button{min-height:34px;padding:0 10px;font-size:13px;border-radius:99px}
+.chap button.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.chap button.on.q{background:var(--claret);border-color:var(--claret)}
+</style>
+<header class="band top">
+  <h1>How RAG works</h1>
+  <p>A two-minute animated walk-through. Watch the backend console on the right as it happens.</p>
+</header>
+<section class="band main">
+  <div>
+    <div class="fig" id="fig"><span class="chip" id="chip">Indexing · offline</span><span class="hint">Drag to look around</span><div class="cap" id="cap"></div></div>
+    <div class="bar">
+      <div class="row"><button id="play">Pause</button><button id="restart" aria-label="Restart">Restart</button><input id="scrub" type="range" min="0" max="130" step="0.1" value="0" aria-label="Timeline"><span id="time">0:00 / 2:10</span><button id="speed" aria-label="Playback speed">1×</button></div>
+      <div class="chap" id="chap"></div>
+    </div>
+  </div>
+<style>
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
+.panel h2{font-size:24px}
+.comps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.comps li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid var(--line);transition:background .3s,border-color .3s}
+.comps li i{width:10px;height:10px;border-radius:50%;background:var(--line);grid-row:span 2}
+.comps li b{font-size:15px}.comps li small{font-size:13px;color:var(--soft);grid-column:2}
+.comps li.on{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 12%,transparent)}
+.comps li.on i{background:var(--teal);box-shadow:0 0 0 4px color-mix(in srgb,var(--teal) 25%,transparent)}
+.comps li.on.q{border-color:var(--claret);background:color-mix(in srgb,var(--claret) 10%,transparent)}
+.comps li.on.q i{background:var(--claret);box-shadow:0 0 0 4px color-mix(in srgb,var(--claret) 22%,transparent)}
+.log{margin:0;height:230px;overflow:auto;font:13px/1.55 ui-monospace,Consolas,monospace;background:#14100e;color:#d9cfc9;border-radius:10px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.log .r{color:#f07ea5}.log .k{color:#7fe0e6}.log .d{color:#8f817a}
+</style>
+  <aside class="panel">
+    <h2>Backend, live</h2>
+    <ul class="comps" id="comps"></ul>
+    <pre class="log" id="log" aria-live="polite"></pre>
+  </aside>
+</section>
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.two h3{font-size:22px;margin-bottom:6px}.two ol{margin:0;padding-left:1.3em}.two li{margin:3px 0}
+.k2{color:var(--teal)}.q2{color:var(--claret)}
+</style>
+<section class="band">
+  <div class="two">
+    <div><h3 class="k2">Indexing: once, offline</h3><ol><li>Load trusted documents</li><li>Split them into chunks</li><li>Embed each chunk into a vector</li><li>Store vectors in a vector database</li></ol></div>
+    <div><h3 class="q2">Querying: every request</h3><ol><li>Embed the question with the same model</li><li>Retrieve the nearest chunks</li><li>Build a prompt from chunks and question</li><li>LLM answers from your data, with sources</li></ol></div>
+  </div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const END=130;
+const CAPS=[[0,"Your company has knowledge the LLM has never seen: runbooks, API guides, policies."],[8,"Phase 1: Indexing. It runs once, offline, before any user asks anything."],[16,"A text splitter cuts each document into small chunks of a few hundred words."],[39,"Each chunk passes through an embedding model and becomes a vector: about 1,500 numbers that capture its meaning."],[54,"The vectors are stored in a vector database. Chunks with similar meaning land close together."],[67,"Kafka sits with Kafka, payments with payments, leave policy far away. The index is ready."],[75,"Phase 2: Querying. A user asks a question through your app."],[80,"The question goes through the same embedding model, so it lands in the same space."],[87,"It lands right beside the Kafka chunks, because it means something similar."],[92,"The database finds the nearest chunks: the top 3 by similarity of meaning."],[100,"The app builds a prompt: instructions, the 3 retrieved chunks and the question."],[107,"The LLM reads the prompt. It wasn't retrained; it was handed the right pages."],[115,"It answers from your runbook, with sources, and the answer goes back to the user."],[124,"Index once. Retrieve on every question. Answer from your own data."]];
+const CHAP=[[0,"Documents",0],[16,"Chunking",0],[39,"Embedding",0],[54,"Storing",0],[75,"Question",1],[88,"Retrieval",1],[100,"Prompt",1],[107,"Answer",1]];
+const COMPS=[["Document loader","reads PDF, Markdown, Word",[[8,16]],0],["Text splitter","TokenTextSplitter, 500 tokens",[[16,39]],0],["Embedding model","text → float[1536]",[[39,66],[80,86]],0],["Vector store","pgvector + HNSW index",[[54,72],[86,100]],0],["REST API","POST /ask",[[76,82],[118,124]],1],["Retriever","similaritySearch, topK = 3",[[90,100]],1],["Prompt builder","QuestionAnswerAdvisor",[[100,108]],1],["Chat model (LLM)","generates the answer",[[107,118]],1]];
+const LOG=[[2,"$ ./ingest --source confluence,sharepoint","d"],[9,"[loader] Kafka runbook.pdf · 42 pages"],[10,"[loader] Payments API guide.md · 31 pages"],[11,"[loader] Leave policy.docx · 9 pages"],[17,"[split] TokenTextSplitter(chunkSize=500, overlap=50)"],[24,"[split] Kafka runbook → 6 chunks"],[30,"[split] Payments API guide → 6 chunks"],[36,"[split] Leave policy → 6 chunks"],[41,"[embed] model ready · 1,536 dimensions","k"],[43,"[embed] chunk-01 → [0.021, -0.413, 0.887, …]","k"],[62,"[embed] 18/18 chunks embedded","k"],[58,"[store] vectorStore.add(...) → pgvector","k"],[68,"[store] HNSW index built · ready","k"],[73,"── indexing done · waiting for users ──","d"],[77,"POST /ask {\"q\":\"How do I fix consumer lag on trade-events?\"}","r"],[81,"[embed] query → [0.034, -0.392, 0.861, …]","r"],[88,"[search] similaritySearch(topK=3, threshold=0.75)","r"],[95,"[search] chunk-02 0.91 · chunk-03 0.88 · chunk-05 0.84","r"],[101,"[prompt] system + 3 chunks + question = 1,240 tokens","r"],[109,"[llm] chat model · streaming…","r"],[117,"200 OK · answer + 3 sources · 1.4 s","r"]].sort((a,b)=>a[0]-b[0]);
+const DOCS=[{t:"Kafka runbook",pg:"42 pages",c:"#0d7680",cl:"Kafka",ch:["Overview of trade-events topic","Consumer lag: partitions vs consumers","Fix: scale consumers to partition count","Retention and compaction settings","Rebalance storms: session.timeout.ms","Monitoring with Grafana"]},
+{t:"Payments API guide",pg:"31 pages",c:"#c88a12",cl:"Payments",ch:["Auth: OAuth2 client credentials","POST /payments request format","Idempotency keys","Retries: 3, exponential backoff","Error codes PAY-4xx and 5xx","Webhooks for status updates"]},
+{t:"Leave policy",pg:"9 pages",c:"#7a8f3a",cl:"Leave policy",ch:["Annual leave: 24 days","Carry forward up to 10 days","Sick leave rules","Public holidays list","Apply through the HR portal","Manager approval flow"]}];
+const fig=document.getElementById('fig');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const cl=(x)=>Math.min(1,Math.max(0,x)),ss=u=>u*u*(3-2*u),sg=(t,a,b)=>ss(cl((t-a)/(b-a)));
+const win=(t,a,b,f)=>{f=f||.8;return sg(t,a,a+f)*(1-sg(t,b-f,b))};
+const mix=(a,b,u)=>new THREE.Vector3().lerpVectors(a,b,u);
+const arc=(a,b,u,h,z)=>{const p=mix(a,b,u),s=Math.sin(Math.PI*u);p.y+=s*(h||0);p.z+=s*(z||0);return p};
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0,0);fig.prepend(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,300);
+scene.add(new THREE.AmbientLight(0xffffff,.6));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(-6,10,12);scene.add(dl);
+const pl=new THREE.PointLight(0x2fc6cf,1.2,14);pl.position.set(3.6,0,3);scene.add(pl);
+const grid=new THREE.GridHelper(40,40,0x3a2f2b,0x2a211e);grid.position.y=-7.2;scene.add(grid);
+function mats(m){return Array.isArray(m.material)?m.material:[m.material]}
+function op(m,o){mats(m).forEach(x=>{x.transparent=true;x.opacity=o});m.visible=o>.01}
+function canv(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
+const FONT='"Libre Franklin",Arial,sans-serif';
+function wrap(g,txt,x,y,maxW,lh){const w=txt.split(' ');let l='';for(const s of w){const tl=l?l+' '+s:s;if(g.measureText(tl).width>maxW&&l){g.fillText(l,x,y);y+=lh;l=s}else l=tl}g.fillText(l,x,y);return y+lh}
+function build(){
+const DY=[2.6,-.2,-3];const docs=DOCS.map((d,i)=>{const front=canv(440,560,(g,w,h)=>{g.fillStyle='#fffaf7';g.fillRect(0,0,w,h);g.fillStyle=d.c;g.fillRect(0,0,w,34);g.fillStyle='#1a1817';g.font='800 34px '+FONT;g.fillText(d.t,22,82);g.fillStyle='#7a6d67';g.font='600 22px '+FONT;g.fillText(d.pg,22,114);for(let s=0;s<6;s++){g.fillStyle=d.c;g.fillRect(22,142+s*68,8,52);g.fillStyle='#d6cac4';for(let r=0;r<3;r++)g.fillRect(40,146+s*68+r*17,w-80-((s+r)%3)*50,8)}});
+ const paper=new THREE.MeshStandardMaterial({color:0xeee3dc});const m=new THREE.Mesh(new THREE.BoxGeometry(2.2,2.8,.35),[paper,paper,paper,paper,new THREE.MeshBasicMaterial({map:front}),paper]);m.position.set(-10,DY[i],0);scene.add(m);return m});
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,.09,16,64),new THREE.MeshStandardMaterial({color:0x0d7680,emissive:0x0d7680,emissiveIntensity:.6}));ring.position.set(-2.4,0,0);ring.rotation.y=Math.PI/2;scene.add(ring);
+const RP=ring.position.clone();
+const C=V(3.6,0,0);
+const db=new THREE.Mesh(new THREE.CylinderGeometry(2.8,2.8,5.6,48,1,true),new THREE.MeshStandardMaterial({color:0x0d7680,side:THREE.DoubleSide,depthWrite:false}));db.position.copy(C);scene.add(db);
+const rims=[2.8,0,-2.8].map(y=>{const r=new THREE.Mesh(new THREE.TorusGeometry(2.8,.04,8,80),new THREE.MeshBasicMaterial({color:0x2fc6cf}));r.rotation.x=Math.PI/2;r.position.set(C.x,y,0);scene.add(r);return r});
+const CC=[C.clone().add(V(1,1.2,.6)),C.clone().add(V(-1,1,-.6)),C.clone().add(V(.2,-1.4,.4))];
+const KO=[[-.55,.35,-.3],[.25,0,.45],[-.2,-.35,.35],[.5,.4,-.45],[.4,-.3,.15],[-.45,-.05,-.5]];
+let sd=11;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+const Q=CC[0].clone().add(V(.05,-.1,.55));
+const chunks=[];DOCS.forEach((d,i)=>d.ch.forEach((txt,j)=>{const k=i*6+j;
+ const tx=canv(512,80,(g,w,h)=>{g.fillStyle='#fffaf7';g.fillRect(0,0,w,h);g.fillStyle=d.c;g.fillRect(0,0,12,h);g.fillStyle='#1a1817';g.font='600 27px '+FONT;g.fillText(txt,26,50)});
+ const side=new THREE.MeshStandardMaterial({color:d.c});
+ const slab=new THREE.Mesh(new THREE.BoxGeometry(1.95,.31,.05),[side,side,side,side,new THREE.MeshBasicMaterial({map:tx}),side]);scene.add(slab);
+ const dot=new THREE.Mesh(new THREE.SphereGeometry(.17,24,16),new THREE.MeshStandardMaterial({color:d.c,emissive:d.c,emissiveIntensity:.3,roughness:.4}));scene.add(dot);
+ const o=i===0?V(...KO[j]):V((rnd()-.5)*1.2,(rnd()-.5)*1.1,(rnd()-.5)*1.2);
+ chunks.push({k,i,j,txt,slab,dot,face:V(-10,DY[i]+.95-j*.38,.22),col:V(-6.4,3.3-k*.38,0),cp:CC[i].clone().add(o),p:17+k*1.15,e:40+k*1.2})}));
+const top=[1,2,4].map(j=>chunks[j]);const SC=["0.91","0.88","0.84"];
+const filler=[];for(let n=0;n<44;n++){const a=rnd()*Math.PI*2,r=Math.sqrt(rnd())*2.5;const m=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshStandardMaterial({color:0x8a7a74}));m.position.set(C.x+Math.cos(a)*r,(rnd()-.5)*5,Math.sin(a)*r);scene.add(m);filler.push(m)}
+const ink=new THREE.MeshStandardMaterial({color:0xd9cfc9});
+const user=new THREE.Group();const body=new THREE.Mesh(new THREE.CylinderGeometry(.32,.42,1.1,24),ink);body.position.y=-.55;const head=new THREE.Mesh(new THREE.SphereGeometry(.32,24,16),ink);head.position.y=.35;user.add(body,head);user.position.set(-10,-5.8,0);scene.add(user);
+const api=new THREE.Mesh(new THREE.BoxGeometry(2.3,1,1),new THREE.MeshStandardMaterial({color:0x2b4b50,emissive:0x0d7680,emissiveIntensity:.25}));api.position.set(-5.5,-6,0);scene.add(api);
+const pk=new THREE.Mesh(new THREE.SphereGeometry(.24,24,16),new THREE.MeshStandardMaterial({color:0xb0124a,emissive:0xb0124a,emissiveIntensity:.6}));scene.add(pk);
+const search=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({color:0xf07ea5,wireframe:true}));search.position.copy(Q);scene.add(search);
+const lines=top.map(c=>{const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([Q,c.cp]),new THREE.LineBasicMaterial({color:0xf07ea5}));scene.add(l);return l});
+const cour=top.map(c=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.17,20,14),new THREE.MeshStandardMaterial({color:c.slab.material[0].color,emissive:0xffffff,emissiveIntensity:.15}));scene.add(m);return m});
+const P=V(7.4,0,0),M=V(10.4,0,0),A=V(-7.3,-3.6,.6);
+const prompt=new THREE.Mesh(new THREE.PlaneGeometry(2.9,2.2),new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:canv(580,440,(g,w,h)=>{g.fillStyle='#fffaf7';g.fillRect(0,0,w,h);g.fillStyle='#b0124a';g.fillRect(0,0,w,30);g.fillStyle='#fff';g.font='800 20px '+FONT;g.fillText('PROMPT',16,22);g.fillStyle='#1a1817';g.font='700 24px '+FONT;g.fillText('System: answer only from context',18,72);g.font='500 23px '+FONT;[['#0d7680','[1] Consumer lag: partitions vs consumers'],['#0d7680','[2] Fix: scale consumers to partitions'],['#0d7680','[3] Rebalance storms: session.timeout.ms']].forEach((r,n)=>{g.fillStyle=r[0];g.fillRect(18,104+n*56,8,36);g.fillStyle='#1a1817';g.fillText(r[1],36,130+n*56)});g.fillStyle='#b0124a';g.font='700 23px '+FONT;wrap(g,'Q: How do I fix consumer lag on trade-events?',18,300,w-36,32)})}));prompt.position.copy(P);scene.add(prompt);
+const llm=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,1),new THREE.MeshStandardMaterial({color:0x3a1a24,emissive:0xb0124a,emissiveIntensity:.25,flatShading:true,roughness:.3}));llm.position.copy(M);scene.add(llm);
+const answer=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.9),new THREE.MeshBasicMaterial({side:THREE.DoubleSide,map:canv(680,380,(g,w,h)=>{g.fillStyle='#fffaf7';g.fillRect(0,0,w,h);g.strokeStyle='#b0124a';g.lineWidth=8;g.strokeRect(4,4,w-8,h-8);g.fillStyle='#b0124a';g.font='800 28px '+FONT;g.fillText('Answer',24,50);g.fillStyle='#1a1817';g.font='500 26px '+FONT;let y=wrap(g,'Scale consumers up to the partition count. If lag returns, tune session.timeout.ms to stop rebalance storms.',24,92,w-48,34);g.fillStyle='#0d7680';g.font='700 23px '+FONT;g.fillText('Sources: Kafka runbook §2, §3, §5',24,y+14)})}));scene.add(answer);
+const labs=[];
+function lab(txt,cls,pos,a,b){const e=document.createElement('div');e.className='lab '+(cls||'');e.textContent=txt;e.style.opacity=0;fig.insertBefore(e,document.getElementById('cap'));labs.push({e,pos,a,b})}
+DOCS.forEach((d,i)=>lab(d.cl,'',CC[i].clone().add(V(0,.95,0)),66,END+1));
+lab('Your documents','big',V(-10,4.6,0),2,40);
+lab('18 chunks','big',V(-6.4,4,0),20,62);
+lab('Embedding model','big',V(-2.4,1.9,0),38,92);
+lab('chunk-01 → [0.021, -0.413, 0.887, … 1,536 numbers]','vec',V(-2.4,-1.7,0),41.5,50);
+lab('query → [0.034, -0.392, 0.861, …]','vec q',V(-2.4,-1.7,0),83.5,89);
+lab('Vector database','big',V(C.x,3.5,0),53,END+1);
+lab('Your app · POST /ask','big',V(-5.5,-6.9,0),75,END+1);
+lab('How do I fix consumer lag on trade-events?','bub',V(-10,-4.7,0),76,93);
+top.forEach((c,n)=>lab(SC[n],'q',c.cp.clone().add(V(0,.38,0)),94.5,103));
+lab('LLM','big',V(M.x,1.85,0),96,END+1);
+const KF=[[0,[-10,0,12.5],[-10,-.1,0]],[8,[-9.2,.4,13.5],[-9,-.1,0]],[16,[-8.2,.4,14],[-8.2,-.1,0]],[37,[-7.8,.4,14],[-7.6,-.1,0]],[43,[-4.3,1,10],[-3.6,0,0]],[52,[0,1,14],[.6,0,0]],[62,[3.6,1.2,9.5],[3.6,0,0]],[72,[4.6,3.4,8.5],[3.6,0,0]],[77,[-6.5,-2,15],[-5.5,-3.2,0]],[84,[-1.5,-1,15],[-1,-1,0]],[91,[4.8,1.1,7.5],[4.4,.7,0]],[101,[5.8,.3,11],[6,0,0]],[110,[8.8,.3,8.5],[9.6,0,0]],[116,[8.6,.2,9.5],[9,0,0]],[123,[-5,-2.6,13],[-7,-3.8,0]],[END,[0,0,25],[0,-.8,0]]];
+function camAt(t){let a=KF[0],b=KF[KF.length-1];for(let n=0;n<KF.length-1;n++)if(t>=KF[n][0]&&t<=KF[n+1][0]){a=KF[n];b=KF[n+1];break}const u=ss(cl((t-a[0])/((b[0]-a[0])||1)));return[mix(V(...a[1]),V(...b[1]),u),mix(V(...a[2]),V(...b[2]),u)]}
+let yaw=0,pitch=0,drag=null;
+fig.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch};fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!drag)return;yaw=Math.max(-1,Math.min(1,drag.yaw-(e.clientX-drag.x)*.005));pitch=Math.max(-.5,Math.min(.6,drag.pitch+(e.clientY-drag.y)*.004))});
+fig.addEventListener('pointerup',()=>drag=null);fig.addEventListener('pointercancel',()=>drag=null);
+fig.addEventListener('dblclick',()=>{yaw=0;pitch=0});
+function size(){const w=fig.clientWidth,h=fig.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(fig);size();
+const v3=new THREE.Vector3();
+function scene_at(t){
+ docs.forEach((m,i)=>{const a=sg(t,1+i*.9,2.6+i*.9);const peeled=sg(t,17+i*6.9,17+i*6.9+6.9);op(m,a*(1-.7*peeled));m.scale.setScalar((.6+.4*a)*.9);m.rotation.y=.32+.4*(1-a)});
+ chunks.forEach(c=>{let pos,sOp=0,dOp=0,ds=1;
+  if(t<c.p){pos=c.face;sOp=0}
+  else if(t<c.e){pos=arc(c.face,c.col,sg(t,c.p,c.p+1.4),.2,1.2);sOp=1}
+  else if(t<c.e+1.6){pos=arc(c.col,RP,sg(t,c.e,c.e+1.6),.4,.8);sOp=1}
+  else if(t<c.e+2){pos=RP;const u=sg(t,c.e+1.6,c.e+2);sOp=1-u;dOp=u;ds=1+.6*Math.sin(Math.PI*u)}
+  else{pos=arc(RP,c.cp,sg(t,c.e+2,c.e+4.6),1.2,1);dOp=1}
+  if(t>=94){const hit=top.includes(c);if(!hit&&c.i<3)dOp*=1-.65*sg(t,94,95.5);if(hit)ds=1+.7*win(t,94,106,1)}
+  c.slab.position.copy(pos);c.dot.position.copy(pos);c.slab.rotation.y=-yaw*.6;op(c.slab,sOp);op(c.dot,dOp);c.dot.scale.setScalar(ds)});
+ const ringOp=sg(t,37,39.5);op(ring,ringOp);ring.rotation.x=t*.8;
+ let busy=0;chunks.forEach(c=>{busy=Math.max(busy,win(t,c.e+1.3,c.e+2.3,.3))});busy=Math.max(busy,win(t,83.6,85.8,.4));ring.material.emissiveIntensity=.5+1.4*busy;ring.scale.setScalar(1+.12*busy);
+ const dbo=sg(t,52,55);op(db,.12*dbo);rims.forEach(r=>op(r,.9*dbo));pl.intensity=1.2*dbo;
+ filler.forEach((m,n)=>op(m,.45*sg(t,55+n*.05,58+n*.05)*(1-.5*sg(t,94,95.5))));
+ const ua=sg(t,75,77);user.children.forEach(m=>op(m,ua));op(api,sg(t,75,77));
+ const hd=V(-9.6,-5.3,0),AP=api.position.clone();let pp,po=1,ps=1;
+ if(t<77){pp=hd;po=0}else if(t<80)pp=arc(hd,AP,sg(t,77,80),.8,0);else if(t<83.6)pp=arc(AP,RP,sg(t,80,83.6),0,.8);else if(t<85.8){pp=RP;ps=1+.6*Math.sin(Math.PI*sg(t,83.6,85.8))}else if(t<90)pp=arc(RP,Q,sg(t,85.8,90),1.4,1);else if(t<103)pp=Q;else{pp=arc(Q,P,sg(t,103,106),.6,.6);po=1-sg(t,105,106)}
+ if(t<77)po=sg(t,76,77);pk.position.copy(pp);op(pk,po);pk.scale.setScalar(ps);
+ const sw=win(t,90,101,1.2);op(search,.45*sw);search.scale.setScalar(.15+.95*sg(t,90,93.5));
+ lines.forEach(l=>op(l,.9*win(t,94,104,1)));
+ cour.forEach((m,n)=>{const u=sg(t,99.5+n*.4,103.5+n*.4);m.position.copy(arc(top[n].cp,P,u,.8,.8));op(m,win(t,99.5,104.6+n*.4,.5));m.scale.setScalar(1.2)});
+ const pa=sg(t,102.5,104.5),pin=sg(t,106,109);prompt.position.copy(mix(P,M,pin));prompt.scale.setScalar(1-.8*pin);op(prompt,pa*(1-sg(t,107.4,108.4)));prompt.rotation.y=-yaw*.6;
+ op(llm,sg(t,96,99));llm.rotation.y=t*.3;llm.rotation.x=t*.17;const think=win(t,108.5,116,1);llm.material.emissiveIntensity=.25+think*(.6+.4*Math.sin(t*9));llm.scale.setScalar(1+.08*think*Math.sin(t*9));
+ const au=sg(t,116,123);answer.position.copy(arc(M.clone().add(V(0,-.4,1.2)),A,au,2,1.5));op(answer,sg(t,115,116.5));answer.scale.setScalar(.4+.6*sg(t,115,117));answer.rotation.y=-yaw*.6;
+}
+let t=0,playing=!reduce,speed=1,last=performance.now(),capIdx=-1,logN=-1,lastCompKey='';
+const capEl=document.getElementById('cap'),scrub=document.getElementById('scrub'),timeEl=document.getElementById('time'),playBtn=document.getElementById('play'),chip=document.getElementById('chip'),logEl=document.getElementById('log'),compsEl=document.getElementById('comps'),chapEl=document.getElementById('chap');
+compsEl.innerHTML=COMPS.map(c=>'<li class="'+(c[3]?'q':'')+'"><i></i><b>'+c[0]+'</b><small>'+c[1]+'</small></li>').join('');
+chapEl.innerHTML=CHAP.map(c=>'<button type="button">'+c[1]+'</button>').join('');
+chapEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;t=CHAP[[...chapEl.children].indexOf(b)][0]+.01});
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function setPlay(v){playing=v;playBtn.textContent=playing?'Pause':(t>=END?'Replay':'Play')}
+playBtn.onclick=()=>{if(!playing&&t>=END)t=0;setPlay(!playing)};
+document.getElementById('restart').onclick=()=>{t=0;setPlay(true)};
+const sp=document.getElementById('speed');sp.onclick=()=>{speed=speed===1?1.5:speed===1.5?.75:1;sp.textContent=speed+'×'};
+scrub.addEventListener('input',()=>{t=+scrub.value});
+addEventListener('keydown',e=>{if(e.target===scrub)return;if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();playBtn.click()}if(e.key==='ArrowRight')t=Math.min(END,t+5);if(e.key==='ArrowLeft')t=Math.max(0,t-5)});
+function ui(){
+ let ci=0;CAPS.forEach((c,n)=>{if(t>=c[0])ci=n});if(ci!==capIdx){capIdx=ci;capEl.textContent=CAPS[ci][1];capEl.classList.remove('fresh');void capEl.offsetWidth;capEl.classList.add('fresh')}
+ const q=t>=73.5;chip.textContent=q?'Querying · live request':'Indexing · offline';chip.className='chip'+(q?' q':'');
+ const key=COMPS.map(c=>c[2].some(w=>t>=w[0]&&t<w[1])?1:0).join('');if(key!==lastCompKey){lastCompKey=key;[...compsEl.children].forEach((li,n)=>li.classList.toggle('on',key[n]==='1'))}
+ const n=LOG.filter(l=>l[0]<=t).length;if(n!==logN){logN=n;logEl.textContent='';LOG.slice(0,n).forEach(l=>{const s=document.createElement('span');if(l[2])s.className=l[2];s.textContent=l[1]+'\n';logEl.appendChild(s)});logEl.scrollTop=logEl.scrollHeight}
+ let ch=0;CHAP.forEach((c,n)=>{if(t>=c[0])ch=n});[...chapEl.children].forEach((b,n)=>b.className=n===ch?'on'+(CHAP[n][2]?' q':''):'');
+ if(document.activeElement!==scrub)scrub.value=t;timeEl.textContent=fmt(t)+' / '+fmt(END);
+}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing){t+=dt*speed;if(t>=END){t=END;setPlay(false)}}
+ if(!drag){yaw*=.985;pitch*=.985}
+ const c=camAt(t),tg=c[1],off=c[0].clone().sub(tg);const k=Math.max(1,1.55/cam.aspect);off.multiplyScalar(k);off.applyAxisAngle(V(0,1,0),yaw);off.applyAxisAngle(V(1,0,0),-pitch);cam.position.copy(tg).add(off);cam.lookAt(tg);
+ scene_at(t);R.render(scene,cam);
+ const fw=fig.clientWidth,fh=fig.clientHeight;
+ labs.forEach(L=>{const o=win(t,L.a,L.b,.6);L.e.style.opacity=o;if(o<.01)return;v3.copy(L.pos).project(cam);if(v3.z>1){L.e.style.opacity=0;return}L.e.style.left=((v3.x+1)/2*fw)+'px';L.e.style.top=((1-v3.y)/2*fh)+'px'});
+ ui();requestAnimationFrame(frame)}
+setPlay(playing);requestAnimationFrame(frame);
+}
+const fl=document.fonts?Promise.race([document.fonts.load('800 30px "Libre Franklin"'),new Promise(r=>setTimeout(r,1500))]):Promise.resolve();
+fl.then(build,build);
+}
+</script>
+</body>
+</html>
