@@ -38,14 +38,29 @@ select,.btn{font:600 15px "Libre Franklin",sans-serif;min-height:46px;padding:0 
 .empty{padding:40px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:14px}
 footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
 footer a{color:var(--teal)}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.tabs button{font:600 14px "Libre Franklin",sans-serif;min-height:38px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--soft);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.band .kind{position:absolute;left:14px;top:12px;font:700 12px/1 "Libre Franklin",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:rgba(0,0,0,.28);padding:5px 8px;border-radius:6px}
+.band.vid{cursor:pointer;display:block;width:100%;border:0;padding:0}
+.band.vid::after{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l10 6-10 6z' fill='%231a1817'/%3E%3C/svg%3E") center/22px no-repeat;transition:transform .15s}
+.band.vid:hover::after{transform:scale(1.1)}
+dialog{padding:0;border:0;border-radius:14px;background:#000;max-width:min(1100px,94vw);width:100%;color:#fff;overflow:hidden}
+dialog::backdrop{background:rgba(10,8,7,.82)}
+dialog video{display:block;width:100%;max-height:78vh;background:#000}
+.vbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;background:#151110;font-size:15px}
+.vbar strong{flex:1 1 200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbar a,.vbar button{font:600 14px "Libre Franklin",sans-serif;color:#fff;background:none;border:1px solid #555;border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none}
+.vbar a:hover,.vbar button:hover{border-color:#fff}
 </style>
 </head>
 <body>
 <main class="wrap">
   <h1>Explainer Library</h1>
-  <p class="lede">Animated, interactive explainers on how systems work inside. Open one in your browser, or download it: each is a single HTML file that runs offline in any browser (fonts and 3D library load from the web).</p>
+  <p class="lede">Animated, interactive explainers on how systems work inside, plus companion videos. Open an explainer in your browser or download it: each is a single HTML file that runs in any browser (fonts and 3D library load from the web). Videos play right on this page.</p>
   <div class="tools">
-    <input type="search" id="q" placeholder="Search titles and descriptions…" aria-label="Search explainers">
+    <input type="search" id="q" placeholder="Search titles and descriptions…" aria-label="Search explainers and videos">
+    <div class="tabs" id="tabs" role="group" aria-label="Show"><button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="explainer" aria-pressed="false">Explainers</button><button type="button" data-k="video" aria-pressed="false">Videos</button></div>
     <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="az">A to Z</option></select>
     <a class="btn" id="zip" hidden>Download all (.zip)</a>
   </div>
@@ -53,6 +68,7 @@ footer a{color:var(--teal)}
   <ul class="grid" id="grid"></ul>
   <footer><span id="upd"></span><span id="own"></span></footer>
 </main>
+<dialog id="dlg" aria-label="Video player"><video id="vid" controls playsinline preload="metadata"></video><div class="vbar"><strong id="vt"></strong><a id="vx" target="_blank" rel="noopener">Open explainer</a><a id="vd">Download</a><button type="button" id="vc">Close</button></div></dialog>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -61,40 +77,73 @@ const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return PAL[Mat
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';
 const day=d=>new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props||{});e.append(...kids.filter(k=>k!=null));return e};
-let items=[];
+let items=[],kind='';
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+function summary(list){
+  const e=list.filter(i=>i.kind!=='video').length,v=list.length-e;
+  return [e?plural(e,'explainer'):'',v?plural(v,'video'):''].filter(Boolean).join(' · ')||'0 items';
+}
 function render(){
   const q=$('q').value.trim().toLowerCase();
-  let list=items.filter(i=>!q||(i.title+' '+i.description+' '+i.tags.join(' ')).toLowerCase().includes(q));
+  let list=items.filter(i=>(!kind||(i.kind||'explainer')===kind)&&(!q||(i.title+' '+i.description+' '+i.tags.join(' ')).toLowerCase().includes(q)));
   list=list.slice().sort($('sort').value==='az'?(a,b)=>a.title.localeCompare(b.title):(a,b)=>b.updated.localeCompare(a.updated));
-  $('count').textContent=list.length===items.length?items.length+' explainers':list.length+' of '+items.length+' explainers';
-  $('grid').replaceChildren(...(list.length?list.map(card):[el('li',{className:'empty'},q?'Nothing matches “'+q+'”.':'No explainers yet.')]));
+  $('count').textContent=summary(list)+(list.length===items.length?'':' (of '+items.length+')');
+  $('grid').replaceChildren(...(list.length?list.map(card):[el('li',{className:'empty'},q?'Nothing matches “'+q+'”.':'Nothing here yet.')]));
 }
+function play(file){
+  const v=items.find(i=>i.file===file);if(!v)return;
+  const href=encodeURI(v.file);
+  $('vt').textContent=v.title;
+  $('vid').src=href;
+  $('vd').href=href;$('vd').download=v.file.split('/').pop();
+  $('vx').hidden=!v.explainer;if(v.explainer)$('vx').href=encodeURI(v.explainer);
+  if(!$('dlg').open)$('dlg').showModal();
+  history.replaceState(null,'','#watch='+encodeURIComponent(v.file));
+  $('vid').play().catch(()=>{});
+}
+function stop(){$('vid').pause();$('vid').removeAttribute('src');$('vid').load();if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 function card(i){
-  const href=encodeURI(i.file),name=i.file.split('/').pop();
+  const isVid=i.kind==='video',href=encodeURI(i.file),name=i.file.split('/').pop();
   const li=el('li',{className:'card'});li.style.setProperty('--a',hue(i.title));
   const desc=el('p',{className:'desc',textContent:i.description||'No description.'});
   const more=el('button',{className:'more',textContent:'Read more',type:'button'});
   more.onclick=()=>{li.classList.toggle('open');more.textContent=li.classList.contains('open')?'Show less':'Read more'};
   const initials=i.title.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0].toUpperCase()).join('');
-  li.append(
-    el('div',{className:'band'},el('span',{textContent:initials})),
+  const label=el('b',{className:'kind',textContent:isVid?'Video':'Explainer'});
+  const band=isVid?el('button',{className:'band vid',type:'button',ariaLabel:'Play '+i.title},label,el('span',{textContent:initials}))
+                  :el('div',{className:'band'},label,el('span',{textContent:initials}));
+  if(isVid)band.onclick=()=>play(i.file);
+  const titleLink=isVid?el('a',{href:'#watch='+encodeURIComponent(i.file),textContent:i.title,onclick:e=>{e.preventDefault();play(i.file)}})
+                       :el('a',{href,target:'_blank',rel:'noopener',textContent:i.title});
+  const acts=isVid
+    ?[el('button',{className:'btn pri',type:'button',textContent:'▶ Play',onclick:()=>play(i.file)}),
+      i.explainer?el('a',{className:'btn',href:encodeURI(i.explainer),target:'_blank',rel:'noopener',textContent:'Explainer'}):null,
+      el('a',{className:'btn',href,download:name,textContent:'Download'})]
+    :[el('a',{className:'btn pri',href,target:'_blank',rel:'noopener',textContent:'Open'}),
+      i.video?el('button',{className:'btn',type:'button',textContent:'▶ Video',onclick:()=>play(i.video)}):null,
+      el('a',{className:'btn',href,download:name,textContent:'Download'})];
+  li.append(band,
     el('div',{className:'body'},
-      el('h2',{},el('a',{href,target:'_blank',rel:'noopener',textContent:i.title})),
+      el('h2',{},titleLink),
       desc,
       i.description&&i.description.length>220?more:null,
       i.tags.length?el('div',{className:'tags'},...i.tags.map(t=>el('span',{textContent:t}))):null,
       el('div',{className:'meta',textContent:'Updated '+day(i.updated)+' · '+kb(i.size)}),
-      el('div',{className:'acts'},
-        el('a',{className:'btn pri',href,target:'_blank',rel:'noopener',textContent:'Open'}),
-        el('a',{className:'btn',href,download:name,textContent:'Download'}))));
+      el('div',{className:'acts'},...acts)));
   return li;
 }
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;
+  for(const x of $('tabs').children)x.setAttribute('aria-pressed',String(x===b));render()});
+$('vc').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('close',stop);
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 fetch('catalog.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(c=>{
   items=c.items||[];
   if(c.repo){const b=c.branch||'main';$('zip').href='https://github.com/'+c.repo+'/archive/refs/heads/'+b+'.zip';$('zip').hidden=false;
-    $('own').append(el('a',{href:'https://github.com/'+c.repo,textContent:'Source on GitHub'}),' · ',el('a',{href:'https://github.com/'+c.repo+'/upload/'+b+'/explainers',textContent:'Add an explainer'}))}
+    $('own').append(el('a',{href:'https://github.com/'+c.repo,textContent:'Source on GitHub'}),' · ',el('a',{href:'https://github.com/'+c.repo+'/upload/'+b+'/explainers',textContent:'Add an explainer'}),' · ',el('a',{href:'https://github.com/'+c.repo+'/upload/'+b+'/videos',textContent:'Add a video'}))}
   $('upd').textContent='Catalog built '+day(c.generated);
   render();
+  const m=/^#watch=(.+)$/.exec(location.hash);if(m)play(decodeURIComponent(m[1]));
 }).catch(()=>{$('grid').replaceChildren(el('li',{className:'empty',textContent:'Could not load catalog.json. Locally, run: node scripts/build-catalog.mjs, then serve this folder.'}))});
 $('q').addEventListener('input',render);$('sort').addEventListener('change',render);
 }

@@ -12,6 +12,14 @@ The card's title comes from the file's `<title>`, the text from `<meta name="des
 
 To remove one, delete the file on GitHub the same way.
 
+## Add a video
+
+1. Upload the `.mp4` (or `.webm`) into the `videos` folder the same way ("Add a video" in the site footer).
+2. Give it the same name as its explainer (`videos/postgres-internals.mp4` next to `explainers/postgres-internals.html`). The two are then linked: the explainer's card gets a **▶ Video** button, and the video borrows the explainer's title and description.
+3. A video with no matching explainer is titled from its file name. To set its text, add `videos/<same-name>.json` containing `{"title": "...", "description": "...", "tags": ["..."]}`.
+
+Videos play in a built-in player on the site, and `…/#watch=videos/<name>.mp4` links straight to one. GitHub's web upload takes files up to 25 MB; larger files (up to 100 MB) need `git push`.
+
 ## One-time setup
 
 Repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.

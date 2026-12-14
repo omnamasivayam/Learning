@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Night Is Shrinking</title>
+<meta name="claude:search" content="A scroll-driven 3D story about US equities moving to 23x5 trading. A glowing 24-hour clock shows the overnight window shrinking from eight hours to one, pushing out batch jobs, reconciliation, corporate actions, margin calls, database maintenance and deployments, then shows what replaces each: streaming, rolling reconciliation, the handoff hour, continuous margin, online maintenance and zero-downtime deploys. Ends with overnight liquidity and follow-the-sun staffing. Like an interactive data-journalism explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work explainer with the poise of a data-journalism feature; calm, exact, a little cinematic
+   IDEA an astronomical clock: the trading day as a lit dial, the night as a shadow that is being eaten away
+   PICTURE a 3D 24-hour dial with session rings, a night wedge holding the jobs, and the systems that replace them
+   COLOUR one night palette in both themes: midnight ink, day gold, night-session violet, clearing teal, streaming cyan, alert coral
+   TYPE Sora 700 + Source Sans 3
+   LAYOUT laptop: sticky stage left 60%, story cards scroll on the right; phone: stage pinned on top, cards scroll beneath */
+:root{color-scheme:dark;--bg:#0b0f1f;--ink:#eef0ff;--soft:#a9b0d6;--card:rgba(20,26,52,.88);--line:#2b3566;--gold:#ffd166;--violet:#8b7bff;--teal:#2fc6cf;--green:#6fe39a;--coral:#ff8f5a;--rose:#ff6b8a}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:17px/1.6 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.story{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:1500px;margin:0 auto}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;touch-action:pan-y}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;font:600 13px/1.2 "Source Sans 3",sans-serif;white-space:nowrap;padding:2px 8px;border-radius:99px;background:rgba(11,15,31,.72);color:var(--ink);transition:opacity .35s}
+.lab.h{background:none;color:var(--soft);font-weight:700}
+.lab.big{font:700 14px/1.2 Sora,sans-serif;padding:4px 10px}
+.lab.on{background:var(--gold);color:#1b1400}
+.lab.bad{background:#5a1630;color:#ffd6e0}
+.lab.ok{background:#12452f;color:#c8ffe0}
+.chip{position:absolute;left:16px;top:16px;font:700 13px Sora,sans-serif;padding:6px 12px;border-radius:99px;background:rgba(139,123,255,.2);border:1px solid rgba(139,123,255,.5);color:#d9d4ff;pointer-events:none}
+.tl{position:absolute;left:16px;right:16px;bottom:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;pointer-events:none}
+.tl div{padding:8px 10px;border-radius:10px;background:rgba(20,26,52,.75);border:1px solid var(--line);font-size:13px;line-height:1.3;color:var(--soft);transition:all .4s}
+.tl b{display:block;font:700 13px Sora,sans-serif;color:var(--ink)}
+.tl div.on{border-color:var(--gold);background:rgba(255,209,102,.16);color:var(--ink)}
+.tl div.done b{color:var(--teal)}
+@media(max-width:600px){.tl{grid-template-columns:repeat(2,minmax(0,1fr));bottom:8px;left:8px;right:8px}.tl div{padding:5px 8px;font-size:12px}}
+.hint{position:absolute;right:16px;top:18px;font-size:13px;color:#7d86b5;pointer-events:none}
+</style>
+<main class="story">
+  <div class="stage" id="stage">
+    <span class="chip" id="chip">23×5</span><span class="hint">Drag to tilt</span>
+    <div class="tl" id="tl">
+      <div><b>Jun 28, 2026</b>NSCC clears 24×5</div>
+      <div><b>Dec 6, 2026</b>Exchanges go 23×5</div>
+      <div><b>Q1 2027</b>Fidelity premarket from 4 AM</div>
+      <div><b>Summer 2027</b>Fidelity overnight, 22 h → 23 h</div>
+    </div>
+  </div>
+<style>
+.steps{padding:0 max(3vw,16px) 30vh}
+.step{min-height:92vh;display:flex;align-items:center}
+.card{width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px;backdrop-filter:blur(6px);box-shadow:0 20px 60px rgba(0,0,0,.35);transition:opacity .4s,transform .4s;opacity:.38;transform:translateY(8px)}
+.step.on .card{opacity:1;transform:none}
+.k{font:700 13px Sora,sans-serif;color:var(--violet);margin-bottom:8px}
+.card h2{font-size:clamp(26px,2.6vw,36px);margin-bottom:12px}
+.card p{margin:0 0 12px;color:#d6dbf7}
+.card p:last-child{margin-bottom:0}
+.hero h1{font-size:clamp(40px,5vw,64px);margin-bottom:14px}
+.hero h1 em{font-style:normal;color:var(--gold)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.stats div{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.stats b{display:block;font:700 clamp(17px,1.55vw,22px)/1.15 Sora,sans-serif;color:var(--gold)}
+.stats span{font-size:14px;color:var(--soft)}
+.jobs{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.jobs li{display:grid;grid-template-columns:12px minmax(0,1fr);gap:10px;align-items:start;padding:8px 10px;border-radius:10px;border:1px solid transparent;transition:all .35s}
+.jobs li i{width:12px;height:12px;border-radius:3px;margin-top:6px}
+.jobs li b{font-weight:700;color:var(--ink)}
+.jobs li span{color:var(--soft);font-size:15px}
+.jobs li.on{border-color:var(--gold);background:rgba(255,209,102,.1)}
+.swap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:0 0 14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05)}
+.swap s{color:#ff9fb4;text-decoration-thickness:2px}
+.swap em{font-style:normal;color:var(--green);font-weight:700}
+.swap i{font-style:normal;color:var(--soft)}
+.inside{font-size:15px;color:var(--soft)!important;border-left:3px solid var(--teal);padding-left:12px}
+.note{font-size:14px;color:#8d95c2!important}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:12px}
+td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{color:#ff9fb4}td:last-child{color:var(--green);font-weight:600}
+@media(max-width:900px){
+ .story{grid-template-columns:minmax(0,1fr)}
+ .stage{height:54vh;height:54svh;z-index:1}
+ .steps{position:relative;z-index:2;padding-bottom:30vh}
+ .step{min-height:85vh;align-items:flex-end;padding-bottom:3vh}
+ .card{opacity:.5;background:rgba(16,21,44,.97);padding:18px}
+ .step.on .card{opacity:1}
+}
+</style>
+  <div class="steps" id="steps">
+    <section class="step" data-i="0"><div class="card hero">
+      <div class="k">US equities · 23×5</div>
+      <h1>The night is <em>shrinking</em></h1>
+      <p>US stock trading is moving from a 16-hour day to 23 hours, five days a week. The dial is one day in Eastern Time: gold is when markets trade, the violet shadow is the quiet night when brokerage systems catch their breath.</p>
+      <div class="stats"><div><b>16 h → 23 h</b><span>exchange trading day</span></div><div><b>8 h → 1 h</b><span>nightly quiet window</span></div><div><b>Dec 6, 2026</b><span>exchanges go live</span></div></div>
+      <p>Scroll to watch the night collapse, and what has to change inside a broker like Fidelity.</p>
+      <p class="note">Independent learning explainer built from public sources; not an official Fidelity document.</p>
+    </div></section>
+    <section class="step" data-i="1"><div class="card">
+      <div class="k">Today · what lives in the night</div>
+      <h2>Six jobs hide in the dark</h2>
+      <p>For decades, the hours between the evening close and the next pre-market have been the platform's maintenance window. All six of these assume the data stands still while they run.</p>
+      <ul class="jobs" id="jobs"></ul>
+    </div></section>
+    <section class="step" data-i="2"><div class="card">
+      <div class="k">June 28, 2026 · clearing never sleeps</div>
+      <h2>The teal ring closes first</h2>
+      <p>DTCC's NSCC, the central clearing house for US equities, now accepts and guarantees trades from <b>Sunday 8 PM to Friday 8 PM ET</b>, with margin calculated in intraday slices.</p>
+      <p>On the dial the clearing ring is now unbroken: a trade can reach clearing at any hour. The plumbing underneath the market went 24×5 half a year before the exchanges.</p>
+    </div></section>
+    <section class="step" data-i="3"><div class="card">
+      <div class="k">December 6, 2026 · exchanges go 23×5</div>
+      <h2>Eight hours of night become one</h2>
+      <p>Nasdaq and NYSE Arca now run a <b>Day session from 4 AM to 8 PM</b> and a <b>Night session from 9 PM to 4 AM ET</b>, Sunday night through Friday. Watch the violet session ring appear and the night wedge collapse.</p>
+      <p>The only quiet time left is <b>8–9 PM ET</b>, reserved for clearing, testing and corporate actions. Every job in the old window is pushed out.</p>
+      <p class="inside">Inside the systems: the business date rolls at 8 PM, not midnight. A trade at 10 PM Monday carries Tuesday's trade date; one at 2 AM Tuesday also carries Tuesday's. Every date-dependent table, report and cut-off has to follow that rule.</p>
+    </div></section>
+    <section class="step" data-i="4"><div class="card">
+      <div class="k">Fidelity's path · phased</div>
+      <h2>A broker chooses its own clock</h2>
+      <p>Fidelity did not switch on December 6. It keeps its current hours while technology, risk and support teams prepare, then expands in phases. Watch the green inner ring step through them:</p>
+      <ul class="jobs" id="fph"><li><i style="background:#6fe39a"></i><div><b>Today</b><br><span>pre-market, regular and after-hours, roughly 7 AM–8 PM ET</span></div></li><li><i style="background:#6fe39a"></i><div><b>Q1 2027</b><br><span>pre-market starts at 4 AM ET</span></div></li><li><i style="background:#6fe39a"></i><div><b>By summer 2027</b><br><span>overnight trading, starting at 22 hours a day</span></div></li><li><i style="background:#6fe39a"></i><div><b>Then</b><br><span>the full 23-hour day</span></div></li></ul>
+      <p class="note">The exact hours of the 22-hour phase are illustrative; Fidelity hasn't published them.</p>
+    </div></section>
+    <section class="step" data-i="5"><div class="card">
+      <div class="k">Replacing the night · 1 of 6</div>
+      <h2>Batch becomes a stream</h2>
+      <div class="swap"><s>Nightly end-of-day batch</s><i>→</i><em>Event streaming, all 23 hours</em></div>
+      <p>End-of-day assumes there is an end. Instead, every order, fill, cash movement and corporate action becomes an event on a stream, and positions, balances and buying power update a little at a time. The cyan particles circle the whole dial: work happens continuously instead of piling up for the night.</p>
+      <p class="inside">Inside: change data capture from booking databases into Kafka, idempotent position updates, exactly-once consumers, and replayable topics for audit. Statements and tax lots become views over the stream, cut at the 8 PM business-date boundary.</p>
+    </div></section>
+    <section class="step" data-i="6"><div class="card">
+      <div class="k">Replacing the night · 2 of 6</div>
+      <h2>Reconciliation keeps rolling</h2>
+      <div class="swap"><s>One big overnight compare</s><i>→</i><em>Rolling recon in small slices</em></div>
+      <p>Rather than one huge comparison while nothing moves, reconcile continuously: by account range or symbol, every few minutes, against clearing and custodian feeds. The green sweep never stops, and breaks land in an exception queue as they happen instead of in the morning report.</p>
+      <p class="inside">Inside: watermarks ("reconciled up to 10:42 PM"), snapshot reads at a fixed timestamp so moving data doesn't cause false breaks, and tolerance for trades still in flight.</p>
+    </div></section>
+    <section class="step" data-i="7"><div class="card">
+      <div class="k">Replacing the night · 3 of 6</div>
+      <h2>Corporate actions get one hour</h2>
+      <div class="swap"><s>All night to apply splits and dividends</s><i>→</i><em>The 8–9 PM handoff hour</em></div>
+      <p>Splits, dividends and mergers still need a moment when prices stop. The single nightly pause is that moment, so the corporate-actions block shrinks to fit into it.</p>
+      <p class="inside">Inside: processing must finish inside 60 minutes, effective dates must follow the new trade-date rule, and anything that isn't ready means restricting overnight trading in that symbol. Brokers already restrict overnight trading around some corporate actions.</p>
+    </div></section>
+    <section class="step" data-i="8"><div class="card">
+      <div class="k">Replacing the night · 4 of 6</div>
+      <h2>Margin never stops watching</h2>
+      <div class="swap"><s>Overnight margin run</s><i>→</i><em>Continuous risk, every tick</em></div>
+      <p>If prices can move at 2 AM, margin can't wait for a nightly run. Requirements and buying power are recalculated as prices tick and trades fill, shown as pulses from the centre. NSCC already margins intraday slices on its side.</p>
+      <p class="inside">New questions: who contacts a customer at 3 AM? When is a forced sale fair in a thin market? Expect tighter overnight limits, automated alerts and clear rules for liquidation.</p>
+    </div></section>
+    <section class="step" data-i="9"><div class="card">
+      <div class="k">Replacing the night · 5 of 6</div>
+      <h2>Maintenance without a window</h2>
+      <div class="swap"><s>"Down for maintenance" at 3 AM</s><i>→</i><em>Online, one node at a time</em></div>
+      <p>There's no hour where the database can be offline. Indexes are rebuilt online, partitions rotated, backups taken from replicas, and nodes patched one at a time while the others keep serving. The three pillars take turns going dark.</p>
+      <p class="inside">Inside: the same rolling pattern distributed SQL databases use, applied to every data store on the trading path.</p>
+    </div></section>
+    <section class="step" data-i="10"><div class="card">
+      <div class="k">Replacing the night · 6 of 6</div>
+      <h2>Releases go zero-downtime</h2>
+      <div class="swap"><s>Night-time change windows</s><i>→</i><em>Blue/green and canary releases</em></div>
+      <p>Releases move out of the night. Two identical environments run side by side and traffic switches between them; a canary sends a small share of users to the new version first; feature flags turn features on without a deploy.</p>
+      <p class="inside">Inside: expand-and-contract database migrations so old and new code run on the same schema, backward-compatible APIs and events, and a release calendar planned around quieter hours, not closed ones.</p>
+    </div></section>
+    <section class="step" data-i="11"><div class="card">
+      <div class="k">The night market</div>
+      <h2>Overnight is a different market</h2>
+      <div class="stats"><div><b>144.6M</b><span>shares a day overnight by Aug 2026, over 4× a year earlier</span></div><div><b>~37%</b><span>of overnight volume from foreign accounts</span></div><div><b>2.5–3.1×</b><span>wider bid–ask spreads than regular hours</span></div></div>
+      <p>The bars around the dial show where trading volume concentrates, illustratively. The order book in the centre switches between day (deep, tight) and night (thin, wide). Fewer traders means bigger gaps and jumpier prices.</p>
+      <p class="inside">For a broker: clear risk disclosures, limit orders as the norm overnight, price-band protections, and customer education.</p>
+    </div></section>
+    <section class="step" data-i="12"><div class="card">
+      <div class="k">Who's awake</div>
+      <h2>Follow the sun</h2>
+      <p>A 23-hour market needs 23 hours of people: trading operations, risk, site reliability and customer service. The outer rings show where each team's business day falls on the US clock.</p>
+      <p>The US night session, <b>9 PM–4 AM ET</b>, is <b>7:30 AM–2:30 PM in Chennai and Bengaluru</b> during US winter, an hour earlier in US summer. For firms with India centres, the night market falls in India's working day; US teams take the day session, and Irish teams cover the US morning.</p>
+      <p class="inside">Inside: follow-the-sun handoffs, shared runbooks and dashboards, one incident process across regions, and on-call that respects people's sleep.</p>
+    </div></section>
+    <section class="step" data-i="13"><div class="card">
+      <div class="k">The new shape of the day</div>
+      <h2>Design out the night</h2>
+      <table><tr><td>Nightly batch</td><td>Event streaming</td></tr><tr><td>Overnight reconciliation</td><td>Rolling recon</td></tr><tr><td>Corporate actions overnight</td><td>8–9 PM handoff hour</td></tr><tr><td>Overnight margin run</td><td>Continuous risk</td></tr><tr><td>Maintenance window</td><td>Online, rolling maintenance</td></tr><tr><td>Night deployments</td><td>Zero-downtime releases</td></tr></table>
+      <p>The night window doesn't disappear because people work harder at night. It disappears because the systems are rebuilt to never need one.</p>
+      <p class="note">Sources: Nasdaq 23/5 hub; DTCC NSCC 24×5 press release (June 29, 2026); Fortune, Dec 4, 2026 (Fidelity's phased plan, overnight volume); Kroll on the nightly pause; Saxo citing Citadel Securities spread research. Volume bars are illustrative.</p>
+    </div></section>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const stage=document.getElementById('stage');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V=(x,y,z)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
+const th=h=>h/24*TAU;
+const P=(h,r,y)=>V(r*Math.sin(th(h)),y||0,-r*Math.cos(th(h)));
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0,0);stage.prepend(R.domElement);
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x0b0f1f,40,90);
+const cam=new THREE.PerspectiveCamera(42,1,.1,300);
+scene.add(new THREE.AmbientLight(0x8a93c8,.55));const key=new THREE.DirectionalLight(0xffffff,.65);key.position.set(6,14,10);scene.add(key);
+const std=(c,e,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,emissive:c,emissiveIntensity:e==null?.25:e,roughness:.5,metalness:.1,transparent:true},o||{}));
+// stars
+{const g=new THREE.BufferGeometry(),n=1600,a=new Float32Array(n*3);let s=5;const r=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<n;i++){const u=r()*2-1,t=r()*TAU,k=Math.sqrt(1-u*u);a.set([120*k*Math.cos(t),Math.abs(120*u)*.8+5,120*k*Math.sin(t)],i*3)}g.setAttribute('position',new THREE.BufferAttribute(a,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xc9d0ff,size:1.4,sizeAttenuation:false,transparent:true,opacity:.7})))}
+// dial
+const dial=new THREE.Mesh(new THREE.CylinderGeometry(11,11.2,.4,96),new THREE.MeshStandardMaterial({color:0x141a36,roughness:.35,metalness:.4}));dial.position.y=-.2;scene.add(dial);
+scene.add(new THREE.Mesh(new THREE.TorusGeometry(11.05,.05,8,160),new THREE.MeshBasicMaterial({color:0x3a4688})).rotateX(Math.PI/2));
+for(let h=0;h<24;h+=.5){const major=h%6===0,hr=h%1===0;if(!hr&&!major)continue;const m=new THREE.Mesh(new THREE.BoxGeometry(major?.12:.06,.06,major?.8:.4),new THREE.MeshBasicMaterial({color:major?0xc9d0ff:0x5b66a8}));m.position.copy(P(h,10.6,.03));m.lookAt(0,.03,0);scene.add(m)}
+// ring helper
+function ringGeo(r0,r1,h1,h2){return new THREE.RingGeometry(r0,r1,Math.max(8,Math.ceil((h2-h1)*8)),1,Math.PI/2-th(h2),th(h2)-th(h1))}
+function ring(r0,r1,h1,h2,c,y,op){const m=new THREE.Mesh(ringGeo(r0,r1,h1,h2),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op==null?.9:op,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=y||.05;m.userData.op=op==null?.9:op;scene.add(m);return m}
+function setRing(m,r0,r1,h1,h2){m.geometry.dispose();m.geometry=ringGeo(r0,r1,h1,h2)}
+// session rings
+const A=[ring(9.2,10.2,4,9.5,0xe8a33d,.06,.8),ring(9.2,10.2,9.5,16,0xffd166,.07,1),ring(9.2,10.2,16,20,0xe8a33d,.06,.8)];
+const Anight=ring(9.2,10.2,21,28,0x8b7bff,.06,.9);
+const Bpart=ring(8.2,8.9,1.5,20,0x2fc6cf,.05,.45),Bfull=ring(8.2,8.9,0,24,0x2fc6cf,.055,.9);
+const C=ring(7.2,7.9,7,20,0x6fe39a,.05,.85);
+// night wedge
+function wedgeGeo(h1,h2){return new THREE.CylinderGeometry(10.3,10.3,2.6,64,1,false,Math.PI-th(h2),Math.max(.001,th(h2)-th(h1)))}
+const wedge=new THREE.Mesh(wedgeGeo(20,28),new THREE.MeshStandardMaterial({color:0x2a1f6b,emissive:0x1a1250,emissiveIntensity:.6,transparent:true,opacity:.5,depthWrite:false}));wedge.position.y=1.3;scene.add(wedge);
+const moon=new THREE.Mesh(new THREE.SphereGeometry(.7,32,24),new THREE.MeshStandardMaterial({color:0xdfe3ff,emissive:0x8b7bff,emissiveIntensity:.35}));scene.add(moon);
+const sun=new THREE.Mesh(new THREE.SphereGeometry(.9,32,24),new THREE.MeshBasicMaterial({color:0xffd166}));sun.position.copy(P(12.75,6.5,4.2));scene.add(sun);
+function glowTex(c){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),r=g.createRadialGradient(64,64,4,64,64,64);r.addColorStop(0,c);r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv)}
+const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,209,102,.9)'),blending:THREE.AdditiveBlending,depthWrite:false}));sunGlow.scale.set(6,6,1);sunGlow.position.copy(sun.position);scene.add(sunGlow);
+const sl=new THREE.PointLight(0xffd8a0,.7,40);sl.position.copy(sun.position);scene.add(sl);
+// jobs
+const JOBS=[{n:'Batch jobs',d:'End-of-day positions, balances, cost basis, statements, tax lots',h:20.8,r:7.2,c:0xff8f5a,css:'#ff8f5a',ht:2.3},{n:'Reconciliation',d:'Our books vs clearing (NSCC), custodians and counterparties',h:22.2,r:5.5,c:0xffd166,css:'#ffd166',ht:1.8},{n:'Corporate actions',d:'Splits, dividends and mergers applied before the open',h:23.6,r:7.8,c:0xc3a6ff,css:'#c3a6ff',ht:1.6},{n:'Margin calls',d:'Overnight margin run; calls ready for the morning',h:25,r:5.7,c:0xff6b8a,css:'#ff6b8a',ht:2},{n:'DB maintenance',d:'Index rebuilds, statistics, backups, archiving',h:26.3,r:7.6,c:0x7fd6ff,css:'#7fd6ff',ht:1.5},{n:'Deployments',d:'Change windows while nobody is trading',h:27.4,r:5.3,c:0x8fe3a0,css:'#8fe3a0',ht:1.7}];
+const jobsUl=document.getElementById('jobs');jobsUl.innerHTML=JOBS.map(j=>'<li><i style="background:'+j.css+'"></i><div><b>'+j.n+'</b><br><span>'+j.d+'</span></div></li>').join('');
+JOBS.forEach((j,i)=>{const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(1.15,j.ht,1.15),std(j.c,.35));b.position.y=j.ht/2;g.add(b);const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.2,j.ht+.05,1.2)),new THREE.LineBasicMaterial({color:0xff4f6d,transparent:true,opacity:0}));e.position.y=j.ht/2;g.add(e);g.position.copy(P(j.h,j.r));scene.add(g);j.g=g;j.b=b;j.e=e;j.cur={p:g.position.clone(),s:1,o:1,rx:0}});
+// replacements
+const stream=(()=>{const n=300,g=new THREE.BufferGeometry(),a=new Float32Array(n*3);g.setAttribute('position',new THREE.BufferAttribute(a,3));const pts=new THREE.Points(g,new THREE.PointsMaterial({color:0x5fe8f0,size:.2,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));let s=11;const r=()=>(s=s*16807%2147483647)/2147483647;pts.userData.p=[...Array(n)].map(()=>[r()*TAU,4.7+r()*1,0.2+r()*.5,.35+r()*.4]);scene.add(pts);return pts})();
+const radar=new THREE.Group();{const m=new THREE.Mesh(new THREE.CircleGeometry(4.3,32,0,.55),new THREE.MeshBasicMaterial({color:0x6fe39a,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.09;radar.add(m)}scene.add(radar);
+const pulses=[0,1,2].map(()=>{const m=new THREE.Mesh(new THREE.RingGeometry(.92,1,64),new THREE.MeshBasicMaterial({color:0xff6b8a,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.12;scene.add(m);return m});
+const pillars=[V(-3.7,0,1.5),V(-2.6,0,2.4),V(-3.6,0,3.3)].map(p=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,1.7,24),std(0x7fd6ff,.4));m.position.copy(p).add(V(0,.85,0));scene.add(m);return m});
+const towers=[[V(2.5,1.25,2.2),0x5aa9ff],[V(3.8,1.25,2.2),0x6fe39a]].map(([p,c])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.95,2.5,.95),std(c,.35));m.position.copy(p);scene.add(m);return m});
+const router=new THREE.Mesh(new THREE.SphereGeometry(.28,20,14),std(0xffffff,.6));router.position.set(3.15,.3,4.3);scene.add(router);
+const beams=towers.map(t=>{const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([router.position,t.position.clone().add(V(0,-1,.45))]),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0}));scene.add(l);return l});
+// liquidity bars (illustrative volume profile)
+const vol=h=>{if(h>=20&&h<21)return 0;if(h>=21||h<4)return .07;if(h<7)return .08+(h-4)*.03;if(h<9.5)return .2+(h-7)*.08;if(h<10.5)return 1;if(h<15)return .62;if(h<16)return .95;if(h<18)return .22;return .12};
+const bars=[];for(let h=0;h<24;h+=.5){const v=vol(h+.25);const m=new THREE.Mesh(new THREE.BoxGeometry(.5,1,.32),std(v>.5?0xffd166:v>.15?0xe8a33d:0x8b7bff,.4));m.position.copy(P(h+.25,11.75,0));m.lookAt(0,0,0);m.userData.v=v;scene.add(m);bars.push(m)}
+// order book
+const book=new THREE.Group();scene.add(book);const DEP=[1.9,1.6,1.4,1.2,1,.85,.7];
+const bids=DEP.map(()=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.32,1,.32),std(0x6fe39a,.35));book.add(m);return m}),asks=DEP.map(()=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.32,1,.32),std(0xff6b8a,.35));book.add(m);return m});
+// staffing rings
+const S1=ring(12.6,13.2,22.5,31.5,0x6fe39a,.04,.85),S2=ring(12.6,13.2,8,18,0x5aa9ff,.04,.85),S3=ring(13.4,13.9,4,12,0xc3a6ff,.04,.8);
+const people=[];[[S1,[24,26,28.5]],[S2,[10,13,16]],[S3,[6,9]]].forEach(([rg,hs],k)=>hs.forEach(h=>{const g=new THREE.Group();const c=[0x6fe39a,0x5aa9ff,0xc3a6ff][k];const b=new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,.7,16),std(c,.4));b.position.y=.35;const hd=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),std(c,.4));hd.position.y=.88;g.add(b,hd);g.position.copy(P(h,k===2?13.65:12.9));scene.add(g);people.push({g,k})}));
+// labels
+const labs=[];
+function lab(t,cls,pos,show){const e=document.createElement('div');e.className='lab '+(cls||'');e.textContent=t;e.style.opacity=0;stage.appendChild(e);const L={e,pos,show};labs.push(L);return L}
+[[0,'12 AM'],[2,'2'],[4,'4 AM'],[6,'6'],[8,'8 AM'],[10,'10'],[12,'12 PM'],[14,'2'],[16,'4 PM'],[18,'6'],[20,'8 PM'],[21,'9 PM'],[22,'10']].forEach(([h,t])=>lab(t,'h',P(h,h===21?10.8:11.6,.1).add(V(0,0,0)),s=>s!==11&&s!==12));
+lab('ET','h',V(0,.1,-1.2),s=>s===0);
+lab('Exchanges','',P(12.6,9.7,.2),s=>s<=4);
+lab('Clearing (NSCC)','',P(13.6,8.55,.2),s=>s===2||s===4);
+const fLab=lab('Fidelity today','',P(11.4,7.55,.2),s=>s===4);
+const nightLab=lab('Night session 9 PM–4 AM','big',P(24.5,9.7,.4),s=>s===3||s===4);
+const wLab=lab('Quiet window: 8 h','big',V(0,0,0),s=>s<=4);
+JOBS.forEach((j,i)=>{j.lab=lab(j.n,'',V(0,0,0),s=>s>=0&&s<5+i&&!(i===2&&s>=7))});
+lab('Doesn’t fit any more','bad',P(23.6,15.6,1),s=>s===3);
+lab('Event stream · Kafka · all day','ok',P(15.3,5.4,.8),s=>s===5||s===13);
+lab('Rolling reconciliation','ok',P(18.5,2.6,.5),s=>s===6||s===13);
+lab('Corporate actions in the 8–9 PM pause','ok',P(20.5,8.2,2),s=>s===7||s===13);
+lab('Continuous margin','ok',V(0,.3,-1.6),s=>s===8||s===13);
+lab('Online, rolling maintenance','ok',V(-3.3,2.6,2.4),s=>s===9||s===13);
+const bgLab=lab('Live: blue','ok',V(3.15,3.2,2.2),s=>s===10||s===13);
+const bookLab=lab('Day: deep book, tight spread','big',V(0,2.6,0),s=>s===11);
+lab('Volume by hour (illustrative)','h',P(12.6,12.9,.3),s=>s===11);
+lab('India teams · 9 AM–6 PM IST','ok',P(27,14.2,.2),s=>s===12);
+lab('US teams','ok',P(13,14.2,.2),s=>s===12);
+lab('Ireland teams','ok',P(8,14.8,.2),s=>s===12);
+lab('9 PM ET = 7:30 AM IST','big',P(21,11.4,.5),s=>s===12);lab('4 AM ET = 2:30 PM IST','big',P(4,11.4,.5),s=>s===12);
+// camera
+const CAM=[[[0,17,20],[0,0,-1]],[[0,14,7.5],[0,0,-4.6]],[[0,17,17],[0,0,0]],[[0,14,7.5],[0,0,-4.6]],[[0,17,16],[0,0,0]],[[0,13,14.5],[0,0,0]],[[4,13,12.5],[0,0,0]],[[-4.5,11,2.5],[-6.4,0,-4.6]],[[0,14,12.5],[0,0,0]],[[-7.5,8,9.5],[-3.1,.6,2.4]],[[7.5,8,9.5],[3.1,.6,2.6]],[[12,10,17],[0,0,0]],[[0,30,2.5],[0,0,0]],[[0,19,21],[0,0,0]]];
+let step=0,yaw=0,pitch=0,drag=null;const camP=V(0,17,20),camT=V(0,0,-1);
+stage.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;drag={x:e.clientX,y:e.clientY,yaw,pitch};stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',e=>{if(!drag)return;yaw=Math.max(-1.2,Math.min(1.2,drag.yaw-(e.clientX-drag.x)*.005));pitch=Math.max(-.35,Math.min(.5,drag.pitch+(e.clientY-drag.y)*.004))});
+addEventListener('pointerup',()=>drag=null);
+function size(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+// steps
+const STEPS=[...document.querySelectorAll('.step')],chip=document.getElementById('chip'),tl=[...document.querySelectorAll('#tl div')],fph=[...document.querySelectorAll('#fph li')],jli=()=>[...jobsUl.children];
+const CHIPS=['23×5','Tonight’s workload','Clearing goes 24×5','Exchanges go 23×5','Fidelity’s phases','Batch → streaming','Rolling reconciliation','Corporate actions','Continuous margin','Online maintenance','Zero-downtime releases','The night market','Follow the sun','The new day'];
+function setStep(i){step=i;chip.textContent=CHIPS[i];STEPS.forEach((s,k)=>s.classList.toggle('on',k===i))}
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting)setStep(+e.target.dataset.i)})},{rootMargin:innerWidth<=900?'-82% 0px -12% 0px':'-45% 0px -45% 0px'});STEPS.forEach(s=>io.observe(s));setStep(0);
+// state
+let wEnd=28,fA=7,fB=20,last=performance.now(),T=0;const v3=new THREE.Vector3();
+const FPH=[[7,20],[4,20],[22,44],[21,44]];
+const ease=(c,t,k)=>c+(t-c)*k;
+function op(m,o){m.material.opacity=o;m.visible=o>.01}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=reduce?0:dt;const k=reduce?1:1-Math.exp(-dt*2.6),s=step,all=s===13;
+ // camera
+ const c=CAM[s];camP.lerp(V(...c[0]),reduce?1:1-Math.exp(-dt*1.8));camT.lerp(V(...c[1]),reduce?1:1-Math.exp(-dt*1.8));if(!drag){yaw*=.98;pitch*=.98}
+ const off=camP.clone().sub(camT);off.multiplyScalar(Math.max(1,1.3/cam.aspect));off.applyAxisAngle(V(0,1,0),yaw+(all&&!reduce?T*.08:0));const ax=V(1,0,0).applyAxisAngle(V(0,1,0),yaw);off.applyAxisAngle(ax,-pitch);cam.position.copy(camT).add(off);cam.lookAt(camT);
+ // night wedge
+ const wT=s>=3?21:28;const nw=ease(wEnd,wT,k*.8);if(Math.abs(nw-wEnd)>.002){wEnd=nw;wedge.geometry.dispose();wedge.geometry=wedgeGeo(20,wEnd)}
+ wedge.material.opacity=ease(wedge.material.opacity,s>=11&&s<13?.18:.5,k);
+ moon.position.copy(P((20+wEnd)/2,5.4,3.6));moon.scale.setScalar(.5+.5*(wEnd-20)/8);
+ wLab.pos=P((20+wEnd)/2,s>=3?9.4:6.6,s>=3?2.8:2.9);wLab.e.textContent='Quiet window: '+Math.round(wEnd-20)+' h';
+ // rings
+ op(Anight,ease(Anight.material.opacity,s>=3?.9:0,k));
+ op(Bpart,ease(Bpart.material.opacity,s>=2?0:.45,k));op(Bfull,ease(Bfull.material.opacity,s>=2?.9:0,k));
+ let fp=s<4?0:s===4?Math.floor(T/3.2)%4:3;const tg=FPH[fp];fA=ease(fA,tg[0],k);fB=ease(fB,tg[1],k);setRing(C,7.2,7.9,fA,fB);
+ fLab.e.textContent=s===4?['Fidelity today','Fidelity Q1 2027: from 4 AM','Fidelity summer 2027: 22 h','Fidelity next: 23 h'][fp]:s>4?'Fidelity (planned 23 h)':'Fidelity today';
+ fph.forEach((li,i)=>li.classList.toggle('on',s===4&&i===fp));
+ tl.forEach((d,i)=>{const on=(s===2&&i===0)||(s===3&&i===1)||(s===4&&(i===2&&fp===1||i===3&&fp>=2));const done=(i===0&&s>=2)||(i===1&&s>=3);d.classList.toggle('on',on);d.classList.toggle('done',done&&!on)});
+ // jobs
+ const hi=s===1?Math.floor(T/2.4)%6:-1;jli().forEach((li,i)=>li.classList.toggle('on',i===hi));
+ JOBS.forEach((j,i)=>{const gone=s>=5+i&&!(i===2)||all&&i!==2;let tp,ts=1,to=1,rx=0;
+  if(i===2&&(s>=7)){tp=P(20.5,8.3,.0);ts=.62;to=1}
+  else if(s>=3&&!gone){tp=P(j.h,13.2+(i%2)*1.5,-.3);rx=.5;to=.9}
+  else tp=P(j.h,j.r);
+  if(gone){to=0;ts=.2}
+  if(i===hi)ts=1.25;
+  j.cur.p.lerp(tp,k);j.cur.s=ease(j.cur.s,ts,k);j.cur.o=ease(j.cur.o,to,k);j.cur.rx=ease(j.cur.rx,rx,k);
+  j.g.position.copy(j.cur.p);j.g.scale.setScalar(j.cur.s);j.g.rotation.set(j.cur.rx,0,j.cur.rx*.6);j.b.material.opacity=j.cur.o;j.g.visible=j.cur.o>.02;j.e.material.opacity=s>=3&&!(i===2&&s>=7)&&!gone?.9*j.cur.o:0;
+  j.lab.pos=j.cur.p.clone().add(V(0,j.ht*j.cur.s+.5,0));j.lab.e.classList.toggle('on',i===hi);j.lab.e.classList.toggle('bad',s>=3&&!gone&&!(i===2&&s>=7))});
+ // stream
+ const sOn=(s>=5&&s<11)||all;stream.material.opacity=ease(stream.material.opacity,sOn?.95:0,k);stream.visible=stream.material.opacity>.01;if(stream.visible){const a=stream.geometry.attributes.position.array;stream.userData.p.forEach((q,i)=>{const ang=q[0]+T*q[3];a[i*3]=q[1]*Math.sin(ang);a[i*3+1]=q[2]+.12*Math.sin(T*2+i);a[i*3+2]=-q[1]*Math.cos(ang)});stream.geometry.attributes.position.needsUpdate=true}
+ const rOn=(s>=6&&s<11)||all;radar.children[0].material.opacity=ease(radar.children[0].material.opacity,rOn?.32:0,k);radar.visible=radar.children[0].material.opacity>.01;radar.rotation.y=-T*.9;
+ const mOn=(s>=8&&s<11)||all;pulses.forEach((m,i)=>{const ph=((T*.5+i/3)%1);m.scale.setScalar(.2+ph*4.2);op(m,mOn?.7*(1-ph):0)});
+ const dOn=(s>=9&&s<11)||all,dk=Math.floor(T/1.6)%3;pillars.forEach((m,i)=>{op(m,ease(m.material.opacity,dOn?(i===dk?.18:1):0,k))});
+ const bOn=(s>=10&&s<11)||all,live=Math.floor(T/3.5)%2;towers.forEach((m,i)=>op(m,ease(m.material.opacity,bOn?1:0,k)));op(router,bOn?1:0);beams.forEach((b,i)=>op(b,bOn?(i===live?1:.12):0));bgLab.e.textContent=live?'Live: green · blue on standby':'Live: blue · green on standby';
+ // liquidity
+ const lOn=s===11;bars.forEach(m=>{const tv=lOn?Math.max(.05,m.userData.v*5):.001;const cy=m.scale.y;m.scale.y=ease(cy,tv,k);m.position.y=m.scale.y/2;op(m,ease(m.material.opacity,lOn?.95:0,k))});
+ const night=Math.floor(T/4)%2===1,gap=night?1.2:.3;DEP.forEach((d,i)=>{const h=lOn?(night?d*.35:d)*1.6:.001;[[bids[i],-1],[asks[i],1]].forEach(([m,sg])=>{m.scale.y=ease(m.scale.y,h,k);m.position.set(sg*(gap/2+.2+i*.42),m.scale.y/2+.05,0);op(m,ease(m.material.opacity,lOn?1:0,k))})});book.rotation.y=yaw*.3;bookLab.e.textContent=night?'Night: thin book, spread ~2.5–3× wider':'Day: deep book, tight spread';bookLab.e.className='lab big '+(night?'bad':'ok');
+ // staffing
+ const pOn=s===12;[S1,S2,S3].forEach(m=>op(m,ease(m.material.opacity,pOn?.85:0,k)));people.forEach(p=>{p.g.children.forEach(m=>op(m,pOn?1:0))});
+ R.render(scene,cam);
+ const fw=stage.clientWidth,fh=stage.clientHeight;
+ labs.forEach(L=>{const on=L.show(s);if(!on){L.e.style.opacity=0;return}const p=typeof L.pos==='function'?L.pos():L.pos;v3.copy(p).project(cam);if(v3.z>1||Math.abs(v3.x)>1.05||Math.abs(v3.y)>1.05){L.e.style.opacity=0;return}L.e.style.opacity=1;L.e.style.left=((v3.x+1)/2*fw)+'px';L.e.style.top=((1-v3.y)/2*fh)+'px'});
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
