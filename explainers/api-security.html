@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Security Explained: JWT, OAuth and Beyond</title>
+<meta name="claude:search" content="An animated 3D lecture on API and microservices security for API developers, where each chapter first explains its terms with small animated diagrams: authentication vs authorization, 401 vs 403, the evolution from Basic auth and sessions to OAuth 2.0, JWT and zero trust, TLS, hashing and signatures, JWKS, JWT anatomy and claims, validating a JWT on every request, the OAuth authorization code flow with PKCE and OpenID Connect, client credentials for service-to-service calls, token lifetimes, refresh token rotation, revocation and introspection, scopes, RBAC, ABAC, BOLA and policy engines, gateways, token relay and token exchange, mTLS and service meshes, Kafka security with SASL, OAUTHBEARER, ACLs and re-authentication, common pitfalls, and what is next: OAuth 2.1, DPoP, passkeys, workload identity and AI agents with MCP. A live request inspector shows what is on the wire, the decoded token and the validation checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE teaching film for an API developer who wants the full picture of API, microservices and Kafka security
+   IDEA a 3D lecture where a token travels between a user, an app, an auth server, a gateway and APIs, with a request inspector that shows the bytes on the wire
+   PICTURE one main street of actors, plus side stages for history, the JWT itself, a microservice mesh, a Kafka cluster, pitfalls and the future
+   COLOUR mint-on-deep-teal night stage, pale mint page; JWT parts in coral / violet / sky; amber for secrets and keys; red for rejections
+   TYPE Space Grotesk 700 + IBM Plex Sans + JetBrains Mono
+   LAYOUT laptop: stage 64% with captions and timeline, inspector right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#e6f5ef,#0a1613);--ink:light-dark(#0e211b,#e4f4ee);--soft:light-dark(#46605a,#9fbdb3);--card:light-dark(#f6fcf9,#11221d);--line:light-dark(#bfe0d3,#25413a);--acc:light-dark(#0a7a5a,#3ee6ad);--accbg:#0a7a5a;--red:light-dark(#c2283f,#ff6b7d);--stage:#061210}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;padding-bottom:0}
+.top h1{font-size:clamp(32px,4.6vw,50px)}
+.top h1 span{color:var(--acc)}
+.top p{margin:0;color:var(--soft);max-width:56ch}
+.main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:1000px){.main{grid-template-columns:minmax(0,1fr)}}
+.fig{position:relative;height:clamp(420px,56vw,620px);border-radius:14px 14px 0 0;background:radial-gradient(ellipse at 50% 30%,#0d2a24 0%,var(--stage) 70%);overflow:hidden;touch-action:none;cursor:grab;color:#e4f4ee}
+.fig:active{cursor:grabbing}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;font-size:13px;font-weight:600;white-space:nowrap;padding:2px 7px;border-radius:6px;background:rgba(6,18,16,.78);color:#e4f4ee}
+.lab.big{font:700 15px "Space Grotesk",sans-serif}
+.lab.n{background:none;padding:0;color:#9fbdb3}
+.lab.r{background:#c2283f;color:#fff}.lab.g{background:#0d7a57;color:#fff}.lab.y{background:#ffb020;color:#10201b}
+.lab.k{color:#8ff5d0;border:1px solid #1f6f5a;font:12px "JetBrains Mono",monospace}
+.lab.s{font-size:12px;background:rgba(6,18,16,.6);color:#bfe0d3}
+.cap{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(94%,820px);text-align:center;font-size:clamp(15px,1.8vw,19px);font-weight:600;line-height:1.38;padding:10px 16px;border-radius:10px;background:rgba(6,18,16,.88);border:1px solid #1d4a40;pointer-events:none}
+.cap.fresh{animation:cin .6s ease}
+@keyframes cin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.chip{position:absolute;left:14px;top:12px;font:600 13px "IBM Plex Sans",sans-serif;padding:4px 10px;border-radius:99px;background:#3ee6ad;color:#06231b;pointer-events:none}
+.hint{position:absolute;right:14px;top:14px;font-size:13px;color:#7fa69a;pointer-events:none}
+.quiz{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,18,16,.6);padding:16px}
+.quiz div{max-width:580px;background:#f6fcf9;color:#0e211b;border-radius:14px;padding:20px 22px;display:grid;gap:12px;box-shadow:0 10px 0 rgba(0,0,0,.3)}
+.quiz b{font-size:13px;color:#c2283f}
+.quiz p{margin:0;font-size:18px;font-weight:600;line-height:1.4}
+.quiz p.a{font-size:16px;font-weight:400;padding:10px 12px;border-left:4px solid #0a7a5a;background:#dff3ea}
+.quiz .row button,.pcard .row button{background:#fff;color:#0e211b;border-color:#bfe0d3}
+.quiz .row button.pri,.pcard .row button.pri{background:#0e211b;color:#fff;border-color:#0e211b}
+.primer{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,18,16,.74);padding:12px}
+.pcard{width:min(920px,100%);max-height:100%;overflow:auto;background:#f6fcf9;color:#0e211b;border-radius:14px;padding:16px 18px 12px;display:grid;gap:12px;box-shadow:0 10px 0 rgba(0,0,0,.3)}
+.ptag{font-size:13px;font-weight:600;color:#0a7a5a}
+.pwhy{margin:2px 0 0;font-size:15px;line-height:1.5;color:#2f4a43}
+.pbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center}
+@media(max-width:640px){.pbody{grid-template-columns:minmax(0,1fr)}}
+.pfig{background:#08201b;border-radius:12px;padding:8px}
+.pfig svg{display:block;width:100%;height:auto}
+.ptext h3{font-size:clamp(22px,2.6vw,28px);margin-bottom:6px}
+.ptext p{margin:0 0 10px;font-size:16px;line-height:1.5}
+.pana{font-size:15px!important;padding:8px 10px;border-left:4px solid #ffb020;background:#fff4dc;border-radius:0 8px 8px 0}
+.pfoot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.pdots{display:flex;gap:6px}.pdots i{width:10px;height:10px;border-radius:50%;background:#bfe0d3}.pdots i.on{background:#0a7a5a}
+.pcard button:disabled{opacity:.4;cursor:default}
+.pbar{height:4px;border-radius:2px;background:#d4ece2;overflow:hidden}.pbar i{display:block;height:100%;width:0;background:#0a7a5a}
+.bar{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px;padding:12px 14px;display:grid;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 15px "IBM Plex Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#play{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:96px}
+#qz[aria-pressed=true],#pz[aria-pressed=true]{background:var(--accbg);color:#fff;border-color:var(--accbg)}
+#scrub{flex:1 1 200px;accent-color:#0a7a5a;height:44px}
+#time{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;color:var(--soft)}
+.chap{display:flex;gap:6px;flex-wrap:wrap}
+.chap button{min-height:34px;padding:0 10px;font-size:13px;border-radius:99px}
+.chap button.on{background:var(--accbg);color:#fff;border-color:var(--accbg)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px}
+.panel h2{font-size:24px}
+.panel h3{font-size:15px;margin-top:2px;display:flex;justify-content:space-between;gap:8px}
+.panel h3 small{font:400 12px "IBM Plex Sans",sans-serif;color:var(--soft)}
+.cfg{font:12.5px/1.5 "JetBrains Mono",monospace;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--acc) 12%,transparent);border-left:4px solid var(--acc);overflow-wrap:anywhere}
+.cfg b{display:block;font:600 12px "IBM Plex Sans",sans-serif;color:var(--acc)}
+pre.wire,pre.tok,.log{margin:0;font:12.5px/1.5 "JetBrains Mono",monospace;border-radius:10px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre.wire{background:#061210;color:#d7efe7;min-height:92px;border:1px solid #1d4a40}
+pre.wire.fresh{animation:wf .8s ease}
+@keyframes wf{from{box-shadow:0 0 0 3px #3ee6ad}to{box-shadow:0 0 0 0 transparent}}
+pre.tok{background:#0b1a17;color:#d7efe7;max-height:260px;overflow:auto}
+.th{color:#ff8a9a}.tp{color:#c4b5fd}.ts{color:#7dd3fc}.hl{background:#ffb02033;outline:1px solid #ffb020;border-radius:3px}
+ol.chk{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
+ol.chk li{display:flex;gap:8px;align-items:center;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--line) 35%,transparent);color:var(--soft)}
+ol.chk li::before{content:'○';font-weight:700;width:14px}
+ol.chk li.ok{color:var(--ink);background:color-mix(in srgb,var(--acc) 16%,transparent)}
+ol.chk li.ok::before{content:'✓';color:var(--acc)}
+ol.chk li.now{outline:2px solid #ffb020}
+.log{height:170px;overflow:auto;background:#061210;color:#c9e2da}
+.log .r{color:#ff8a9a}.log .k{color:#7df0c6}.log .d{color:#7f9e95}
+.cmp{overflow-x:auto;display:grid;gap:26px}
+.cmp table{width:100%;min-width:720px;border-collapse:collapse;font-size:15px}
+.cmp th,.cmp td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.cmp th{font-size:13px;color:var(--soft);font-weight:600}
+.cmp td:first-child{font-weight:600;white-space:nowrap}
+.cmp h2{font-size:28px;margin-bottom:10px}
+.cmp code{font:13px "JetBrains Mono",monospace;background:color-mix(in srgb,var(--acc) 12%,transparent);padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>How API security <span>really</span> works</h1>
+  <p>JWT, OAuth 2.0, authentication and authorization for APIs, microservices and Kafka. 16 chapters; each opens with animated explanations of its terms, then the 3D scene shows exactly what travels, what's checked, and how often.</p>
+</header>
+<section class="band main">
+  <div>
+    <div class="fig" id="fig"><span class="chip" id="chip">Overview</span><span class="hint">Drag to look around</span><div class="cap" id="cap"></div>
+      <div class="primer" id="primer" hidden><div class="pcard" role="dialog" aria-label="Terms for this chapter"><div><div class="ptag" id="ptag"></div><p class="pwhy" id="pwhy"></p></div><div class="pbody"><div class="pfig" id="pfig"></div><div class="ptext"><h3 id="pterm"></h3><p id="pdef"></p><p class="pana" id="pana"></p></div></div><div class="pbar"><i id="pbar"></i></div><div class="pfoot"><div class="pdots" id="pdots"></div><div class="row"><button id="pback">Back</button><button id="pnext" class="pri">Next term</button><button id="pskip">Skip to chapter</button></div></div></div></div>
+      <div class="quiz" id="quiz" hidden><div><b>Think first</b><p id="qq"></p><p class="a" id="qa" hidden></p><div class="row"><button id="qrev" class="pri">Reveal answer</button><button id="qgo">Continue</button></div></div></div>
+    </div>
+    <div class="bar">
+      <div class="row"><button id="play">Pause</button><button id="restart">Restart</button><input id="scrub" type="range" min="0" max="660" step="0.1" value="0" aria-label="Timeline"><span id="time">0:00 / 11:00</span><button id="speed" aria-label="Playback speed">1×</button><button id="pz" aria-pressed="true">Explain terms first</button><button id="qz" aria-pressed="true">Pause for questions</button></div>
+      <div class="chap" id="chap"></div>
+    </div>
+  </div>
+  <aside class="panel">
+    <h2>Request inspector</h2>
+    <div class="cfg"><b>In Spring Boot / config</b><span id="cfg"></span></div>
+    <h3>On the wire <small>what actually travels</small></h3>
+    <pre class="wire" id="wire"></pre>
+    <h3>Token in play <small>decoded</small></h3>
+    <pre class="tok" id="tok"></pre>
+    <h3>Validation checklist <small>run on every request</small></h3>
+    <ol class="chk" id="chk"></ol>
+    <h3>Service logs</h3>
+    <pre class="log" id="log" aria-live="polite"></pre>
+  </aside>
+</section>
+<section class="band cmp">
+  <div>
+  <h2>Cheat sheet: what is checked, by whom, how often</h2>
+  <table>
+    <thead><tr><th>Piece</th><th>What it is</th><th>Who checks it</th><th>How often</th></tr></thead>
+    <tbody>
+      <tr><td>TLS</td><td>Encrypted channel; certificate proves the server (and the client, with mTLS)</td><td>Both ends of the connection</td><td>Each connection (resumed sessions are cheaper)</td></tr>
+      <tr><td>Login</td><td>Password + MFA, or a passkey, entered only at the authorization server</td><td>Authorization server</td><td>Once per session</td></tr>
+      <tr><td>Access token (JWT)</td><td>Signed, short-lived claims: <code>iss sub aud exp scope</code></td><td>Every API / resource server, locally</td><td>Every request, typically under 1 ms</td></tr>
+      <tr><td>Signing keys (JWKS)</td><td>Public keys, each with a <code>kid</code></td><td>Fetched and cached by APIs and brokers</td><td>Cached; refreshed on an unknown <code>kid</code> or on a schedule</td></tr>
+      <tr><td>Refresh token</td><td>Long-lived, rotated on every use, never sent to APIs</td><td>Authorization server only</td><td>When the access token expires</td></tr>
+      <tr><td>Introspection</td><td>"Is this opaque token still active?"</td><td>API asks the authorization server</td><td>Per request, usually cached for seconds</td></tr>
+      <tr><td>Scopes / roles / ownership</td><td>What this caller may do, on which object</td><td>Each service, or a policy engine</td><td>Every request</td></tr>
+      <tr><td>mTLS workload identity</td><td>Which service is calling (<code>spiffe://…</code>)</td><td>Receiving service or its sidecar</td><td>Each connection</td></tr>
+      <tr><td>Kafka SASL</td><td>Client login to the broker (OAUTHBEARER, SCRAM, mTLS, Kerberos)</td><td>Broker</td><td>At connect, then every <code>connections.max.reauth.ms</code></td></tr>
+      <tr><td>Kafka ACLs / RBAC</td><td>Principal → operation → topic or group</td><td>Broker's authorizer</td><td>Every produce, fetch, join and admin call</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div>
+  <h2>REST APIs and Kafka side by side</h2>
+  <table>
+    <thead><tr><th></th><th>REST API</th><th>Kafka</th></tr></thead>
+    <tbody>
+      <tr><td>Encryption</td><td>HTTPS (TLS 1.2/1.3)</td><td><code>SSL</code> or <code>SASL_SSL</code> listeners</td></tr>
+      <tr><td>Who are you?</td><td>Bearer token in every request's header</td><td>SASL handshake once per connection: OAUTHBEARER, SCRAM, GSSAPI, or mTLS certificate</td></tr>
+      <tr><td>Re-checked</td><td>Every request</td><td>On re-authentication (<code>connections.max.reauth.ms</code>) or reconnect</td></tr>
+      <tr><td>Permissions</td><td>Scopes and roles checked in code (<code>@PreAuthorize</code>) or a gateway</td><td>ACLs or Confluent RBAC on topics, consumer groups, cluster</td></tr>
+      <tr><td>End-user identity</td><td>Token <code>sub</code>; token exchange to pass it on</td><td>Record headers if needed: data, not proof</td></tr>
+      <tr><td>Typical errors</td><td><code>401</code> / <code>403</code></td><td><code>SaslAuthenticationException</code>, <code>TopicAuthorizationException</code>, <code>GroupAuthorizationException</code></td></tr>
+      <tr><td>Side services</td><td>Gateway, auth server</td><td>Schema Registry, Connect, REST Proxy each need their own HTTP auth</td></tr>
+    </tbody>
+  </table>
+  <p style="color:var(--soft);font-size:14px;margin:10px 0 0">Examples use made-up hosts (<code>bank.example</code>) and values. OAuth 2.1 is an IETF draft as of late 2026; MCP authorization builds on it.</p>
+  </div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const END=660;
+const CAPS=[
+[0,"Every API is a front door. On every request it must answer two questions: who is calling, and what are they allowed to do?"],
+[9,"The cast: a user, a trading app, an authorization server that issues tokens, an API gateway, and two APIs: Orders and Payments."],
+[19,"A request arrives with no proof of identity. The gateway turns it away."],
+[24,"A request carrying a valid token is let through. This whole film is about that token: where it comes from, what's inside, and how it's checked."],
+[30,"Two different checks that people often mix up. Authentication (AuthN) proves who you are."],
+[36,"Authorization (AuthZ) decides what you may do, given who you are."],
+[42,"No token, or a forged or expired one: authentication fails. The answer is 401 Unauthorized."],
+[49,"The token is valid, but it only allows reading orders, and this request tries to delete one: 403 Forbidden."],
+[55,"Valid token, right permission: 200 OK. Remember it as: 401 = we don't know you. 403 = we know you, and the answer is no."],
+[62,"How did we get here? Early APIs used Basic auth: the username and password sent with every single request."],
+[69,"Then sessions: log in once; the server keeps a session and gives the browser a cookie. Simple, but every server must share that session store."],
+[76,"API keys: one long secret per client app. Easy, but it identifies the app, not the user, and it rarely expires."],
+[83,"OAuth 2.0 and JWTs: short-lived signed tokens from a dedicated server, which any API can verify on its own."],
+[90,"Today: zero trust. Every hop is authenticated: mTLS between services, tokens bound to their owner, passkeys instead of passwords, identities for workloads and AI agents."],
+[100,"Three building blocks sit underneath everything: TLS, hashing and digital signatures."],
+[106,"TLS encrypts the connection. Without it, anyone on the network could copy a token and replay it. Tokens only ever travel over HTTPS."],
+[114,"The authorization server holds a private key and signs every token with it. The private key never leaves that server."],
+[121,"The matching public keys are published at a JWKS URL. APIs download them once and cache them."],
+[128,"With the public key, an API can check a signature but can't create one. That's how APIs verify tokens without calling anyone."],
+[135,"Signed doesn't mean encrypted: anyone holding a JWT can read what's inside. Never put secrets in it."],
+[140,"A JWT, a JSON Web Token, is three parts joined by dots: header, payload, signature."],
+[147,"The header says how it was signed: the algorithm, RS256 here, and kid, the ID of the key that was used."],
+[154,"The payload holds claims: who it's about (sub), who issued it (iss), which API it's for (aud), and when it expires (exp)."],
+[162,"Scope says what it allows, here reading and placing orders. Custom claims, like roles, can be added too."],
+[169,"Header and payload are only Base64URL-encoded. Paste a token into any decoder and you can read it."],
+[175,"The signature covers header and payload. Change a single character, like upgrading the scope, and the signature no longer matches."],
+[182,"The token reaches the Orders API. It's validated on every request, locally, in well under a millisecond."],
+[188,"Step 1: split the token and read the header. Only accept the algorithms you configured; reject alg: none."],
+[193,"Step 2: find the public key with that kid in the cached JWKS. Unknown kid? Refresh the cache once, because keys rotate."],
+[199,"Step 3: verify the signature. If it fails, the token was forged or altered: 401."],
+[204,"Step 4: check the time: exp must be in the future and nbf in the past, allowing a small clock skew."],
+[209,"Step 5: iss must be our authorization server and aud must be this API. A token meant for another API is rejected."],
+[214,"Step 6: authorization. Does the scope or role allow this endpoint? Then the request runs. Spring Security does steps 1 to 5 for you once configured."],
+[222,"So where does a token come from? OAuth 2.0. The user signs in at the authorization server, never inside the app."],
+[228,"First the app invents a random secret, the code_verifier, and keeps it. It will send only its hash, the code_challenge. This is PKCE."],
+[234,"The browser is redirected to the authorization server's /authorize endpoint with the client ID, scopes, redirect URI and challenge."],
+[240,"The user signs in there, with a password plus MFA or a passkey, and approves the access the app asked for."],
+[246,"The server redirects back to the app with an authorization code: short-lived and single-use."],
+[252,"The app sends the code plus the original code_verifier to /token. The server hashes the verifier and checks it matches the challenge."],
+[259,"It matches, so the server returns an access token, a refresh token and, with OpenID Connect, an ID token describing the user."],
+[265,"The app calls the API with the header Authorization: Bearer and the access token. The API never sees the password."],
+[275,"Services call services too, with no user involved. Here the Orders service needs to call Payments."],
+[280,"Orders uses the client credentials grant: it proves its own identity at /token, with a secret or, better, a signed assertion or an mTLS certificate."],
+[287,"It gets a token whose subject is the Orders service itself, with only the scope Payments needs."],
+[293,"Orders caches that token and reuses it until shortly before it expires. Never fetch a new token for every call."],
+[302,"Tokens are short-lived on purpose. Access tokens usually live 5 to 15 minutes; refresh tokens, hours or days."],
+[309,"When the access token expires, the API answers 401. The app quietly takes its refresh token to /token."],
+[315,"It gets a new access token and a new refresh token. The old refresh token is now dead. That's rotation."],
+[321,"If an old refresh token is ever used again, the server assumes it was stolen and revokes the whole chain."],
+[327,"A JWT can't be recalled: APIs check it locally until it expires. That's exactly why access tokens are short-lived."],
+[333,"The alternative is opaque tokens: the API asks the authorization server about each one (introspection). Instantly revocable, but it's a call per request, usually cached briefly."],
+[342,"Authentication is done. Now, what may this caller actually do? There are several layers."],
+[347,"Scopes limit what the app may do on the user's behalf: orders:read, orders:write."],
+[352,"Roles group permissions for people: TRADER, SUPPORT, ADMIN. That's role-based access control, RBAC."],
+[358,"Attributes add context: account owner, branch, amount limit, time of day. That's attribute-based access control, ABAC."],
+[364,"The most common API flaw: user 7 asks for /accounts/880. The token is valid, but it isn't their account. Always check who owns the object."],
+[372,"Complex rules can move to a policy engine like Open Policy Agent or Cedar, so every service applies them the same way and they're easy to audit."],
+[380,"In microservices, one user request fans out through many services. Where should the checks happen?"],
+[385,"The gateway validates tokens at the edge and applies rate limits. But it shouldn't be the only check."],
+[391,"Zero trust: each service validates tokens itself. Never trust a plain header like X-User-Id: anything inside the network could set it."],
+[398,"Token relay passes the user's token on. Token exchange swaps it for a new, narrower token meant only for the next service."],
+[405,"Between services, mutual TLS proves which workload is calling. A service mesh like Istio adds it with sidecars, using identities like spiffe://bank/ns/prod/sa/orders."],
+[413,"So each internal call carries two identities: the workload, from its mTLS certificate, and the user or client, from the token. Policies can check both."],
+[428,"Does all this apply to Kafka? Mostly yes, but checks happen per connection, not per message."],
+[433,"Encryption: clients connect over TLS, through SSL or SASL_SSL listeners, just like HTTPS."],
+[438,"Authentication uses SASL: SCRAM passwords, Kerberos, mutual TLS certificates, or OAUTHBEARER with OAuth tokens."],
+[444,"With OAUTHBEARER, the producer gets a token through client credentials and presents it when the connection opens."],
+[450,"The broker validates the JWT exactly like an API would: signature via JWKS, expiry, issuer, audience. Its subject becomes the principal User:orders-svc."],
+[457,"Authorization uses ACLs: User:orders-svc may write to topic orders; the risk app may read it, in consumer group risk-app."],
+[463,"Tokens expire, but Kafka connections stay open for days. Set connections.max.reauth.ms so clients re-authenticate on the same connection."],
+[469,"Individual messages carry no token. If consumers need the end user, put it in a header, as data, not proof. Schema Registry and Connect need their own HTTP auth."],
+[478,"The classic mistakes, all seen in real breaches."],
+[482,"Accepting alg: none, or letting an attacker switch RS256 to HS256 and sign with your public key. Pin the algorithm in config."],
+[489,"Skipping the aud or iss check, so a token issued for one API works on another."],
+[494,"Keeping tokens in browser localStorage, where any injected script can read them. Prefer a backend-for-frontend and HttpOnly cookies."],
+[500,"Tokens in URLs or logs, long-lived tokens, client secrets in source code. Mask logs, keep lifetimes short, use a vault."],
+[506,"Broken object-level authorization and missing rate limits: both near the top of the OWASP API Security Top 10."],
+[515,"What's next for API security?"],
+[519,"OAuth 2.1, still an IETF draft, folds in a decade of best practice: PKCE always, no implicit or password grants, exact redirect URIs."],
+[526,"Sender-constrained tokens, with DPoP or mTLS binding: a stolen token is useless without the client's private key."],
+[532,"Passkeys replace passwords: phishing-resistant sign-in built on public-key cryptography."],
+[537,"Workload identity: platforms give services short-lived identities, so there are no static secrets to leak."],
+[542,"AI agents call APIs too. MCP servers act as OAuth 2.1 resource servers: agents get scoped, audience-bound tokens and never hold user passwords."],
+[549,"That's API security: TLS on the wire, signed short-lived tokens checked on every call, and least privilege at every hop."]];
+const CHAP=[[0,"Overview"],[30,"AuthN vs AuthZ"],[62,"Evolution"],[100,"Crypto basics"],[140,"JWT anatomy"],[182,"Validating a JWT"],[222,"OAuth login + PKCE"],[275,"Service to service"],[302,"Token lifecycle"],[342,"Authorization models"],[380,"Microservices"],[428,"Kafka security"],[478,"Pitfalls"],[515,"What's next"]];
+const CODE=[
+[0,"spring-boot-starter-oauth2-resource-server + spring-boot-starter-security"],
+[30,"http.authorizeHttpRequests(a -> a\n  .requestMatchers(DELETE, \"/orders/**\").hasAuthority(\"SCOPE_orders:write\")\n  .anyRequest().authenticated())"],
+[62,"Basic → session cookie → API key → OAuth 2.0 + JWT → mTLS · DPoP · passkeys"],
+[100,"spring.security.oauth2.resourceserver.jwt.jwk-set-uri=\n  https://auth.bank.example/.well-known/jwks.json"],
+[140,"Jwt jwt = (Jwt) auth.getPrincipal();\njwt.getSubject(); jwt.getClaimAsString(\"scope\"); jwt.getExpiresAt();"],
+[182,"spring.security.oauth2.resourceserver.jwt.issuer-uri=https://auth.bank.example\nspring.security.oauth2.resourceserver.jwt.audiences=orders-api\n// default clock skew: 60 s"],
+[222,"spring.security.oauth2.client.registration.bank.authorization-grant-type=authorization_code\n// PKCE: on by default for public clients"],
+[275,"spring.security.oauth2.client.registration.payments.authorization-grant-type=client_credentials\n// OAuth2AuthorizedClientManager caches until near exp"],
+[302,"access token TTL 10 min · refresh token 8 h, rotated\n…resourceserver.opaquetoken.introspection-uri=…/introspect"],
+[342,"@PreAuthorize(\"hasAuthority('SCOPE_orders:read') and @owner.check(#accountId, authentication)\")"],
+[380,"Gateway: TokenRelay filter + RequestRateLimiter\nIstio: PeerAuthentication mode STRICT (mTLS)\nToken exchange: RFC 8693"],
+[428,"security.protocol=SASL_SSL\nsasl.mechanism=OAUTHBEARER\nsasl.oauthbearer.token.endpoint.url=https://auth.bank.example/token\nbroker: connections.max.reauth.ms=3600000"],
+[478,"OWASP API Security Top 10 · pin algorithms · validate aud + iss · no tokens in URLs or logs"],
+[515,"OAuth 2.1 (draft) · DPoP (RFC 9449) · passkeys / WebAuthn · SPIFFE · MCP authorization"]];
+const WIRE=[
+[0,"GET /orders/42 HTTP/1.1\nHost: api.bank.example\n(no Authorization header)"],
+[19,"GET /orders/42\n(no Authorization header)\n\n← 401 Unauthorized\n  WWW-Authenticate: Bearer"],
+[24,"GET /orders/42\nAuthorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6…\n\n← 200 OK"],
+[42,"GET /orders/42\nAuthorization: Bearer eyJ…(bad signature)\n\n← 401 Unauthorized\n  WWW-Authenticate: Bearer error=\"invalid_token\""],
+[49,"DELETE /orders/42\nAuthorization: Bearer eyJ…   (scope: orders:read)\n\n← 403 Forbidden\n  WWW-Authenticate: Bearer error=\"insufficient_scope\""],
+[55,"GET /orders/42\nAuthorization: Bearer eyJ…   (scope: orders:read)\n\n← 200 OK"],
+[62,"GET /orders\nAuthorization: Basic YXNoYTpzM2NyM3Q=\n\n(decodes to asha:s3cr3t. Base64 is not encryption!)"],
+[69,"POST /login  →  Set-Cookie: JSESSIONID=8F2A9C…; HttpOnly; Secure\n\nGET /orders\nCookie: JSESSIONID=8F2A9C…"],
+[76,"GET /orders\nX-API-Key: sk_live_51Hc9Qm2…"],
+[83,"GET /orders\nAuthorization: Bearer eyJhbGciOiJSUzI1NiIs…"],
+[90,"GET /orders          (over mTLS)\nAuthorization: DPoP eyJhbGciOi…\nDPoP: eyJ0eXAiOiJkcG9wK2p3dCIs…  (proof signed by the client's key)"],
+[104,"TLS 1.3 handshake\n→ ClientHello (key share)\n← ServerHello + certificate for api.bank.example\n✓ keys agreed: from here, everything is encrypted"],
+[116,"(inside the auth server)\nsignature = RS256( base64url(header) + \".\" + base64url(payload), private key 2026-11 )"],
+[121,"GET https://auth.bank.example/.well-known/jwks.json\n\n← {\"keys\":[{\"kty\":\"RSA\",\"kid\":\"2026-11\",\"use\":\"sig\",\n    \"alg\":\"RS256\",\"n\":\"0vx7agoebGcQ…\",\"e\":\"AQAB\"}]}"],
+[140,"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjIwMjYtMTEifQ\n.eyJpc3MiOiJodHRwczovL2F1dGguYmFuay5leGFtcGxlIiwic3ViIjoidXNlci03IiwiYXVkIjoib3JkZXJzLWFwaSIsInNjb3BlIjoib3JkZXJzOnJlYWQgb3JkZXJzOndyaXRlIi…\n.kD6Z0f3Qm9yZW1zcGFj…"],
+[175,"(attacker edits payload)  \"scope\": \"orders:admin\"\n→ recomputed hash ≠ signed hash\n← 401 invalid_token: signature mismatch"],
+[182,"GET /orders/42 HTTP/1.1\nAuthorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6IjIwMjYtMTEifQ.eyJ…"],
+[193,"(only if kid unknown)\nGET https://auth.bank.example/.well-known/jwks.json"],
+[214,"GET /orders/42 → 200 OK\n{\"id\":42,\"symbol\":\"INFY\",\"qty\":10,\"side\":\"BUY\"}"],
+[234,"302 Found → https://auth.bank.example/authorize\n  ?response_type=code&client_id=trading-web\n  &redirect_uri=https://app.bank.example/cb\n  &scope=openid orders:read orders:write\n  &state=af0ifjsldkj\n  &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\n  &code_challenge_method=S256"],
+[240,"POST https://auth.bank.example/login\nusername + password, then MFA code (or a passkey)\n(the app never sees any of this)"],
+[246,"302 Found → https://app.bank.example/cb\n  ?code=SplxlOBeZQQYbYS6WxSbIA&state=af0ifjsldkj"],
+[252,"POST /token\nContent-Type: application/x-www-form-urlencoded\n\ngrant_type=authorization_code&code=SplxlOBeZQQYbYS6WxSbIA\n&redirect_uri=https://app.bank.example/cb&client_id=trading-web\n&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"],
+[259,"← 200 OK\n{\"access_token\":\"eyJhbGciOiJSUzI1NiIs…\",\n \"token_type\":\"Bearer\",\"expires_in\":600,\n \"refresh_token\":\"8xLOxBtZp8\",\n \"id_token\":\"eyJhbGciOiJSUzI1NiIs…\",\n \"scope\":\"openid orders:read orders:write\"}"],
+[265,"GET /orders\nAuthorization: Bearer eyJhbGciOiJSUzI1NiIs…\n\n← 200 OK"],
+[280,"POST /token\ngrant_type=client_credentials&scope=payments:charge\n&client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer\n&client_assertion=eyJ…  (signed with orders-svc's own private key)"],
+[287,"← 200 OK {\"access_token\":\"eyJ…\",\"token_type\":\"Bearer\",\"expires_in\":600}"],
+[293,"POST /payments\nAuthorization: Bearer eyJ…   (cached token, 7 min left)\n\n← 201 Created"],
+[309,"GET /orders\nAuthorization: Bearer eyJ…(expired)\n\n← 401 Unauthorized\n  WWW-Authenticate: Bearer error=\"invalid_token\",\n  error_description=\"Jwt expired\""],
+[311,"POST /token\ngrant_type=refresh_token&refresh_token=8xLOxBtZp8&client_id=trading-web"],
+[315,"← 200 OK {\"access_token\":\"eyJ…(new)\",\"expires_in\":600,\n  \"refresh_token\":\"tGzv3JOkF0XG5Qx2TlKWIA\"}   ← new refresh token"],
+[321,"POST /token  grant_type=refresh_token&refresh_token=8xLOxBtZp8  (old one!)\n\n← 400 {\"error\":\"invalid_grant\"}\n   family f81c revoked: both refresh tokens dead"],
+[327,"(no request: an issued JWT stays valid until exp,\n unless the API checks a deny-list)"],
+[333,"POST /introspect\ntoken=2YotnFZFEjr1zCsicMWpAA\n\n← {\"active\":true,\"sub\":\"user-7\",\"scope\":\"orders:read\",\n   \"client_id\":\"trading-web\",\"exp\":1765790400}"],
+[364,"GET /accounts/880\nAuthorization: Bearer eyJ…   (sub: user-7)\n\n← 403 Forbidden   (owner is user-12)\n✗ without the ownership check: 200 and someone else's data"],
+[368,"GET /accounts/7\nAuthorization: Bearer eyJ…   (sub: user-7)\n\n← 200 OK"],
+[373,"POST http://opa:8181/v1/data/bank/allow\n{\"input\":{\"sub\":\"user-7\",\"roles\":[\"TRADER\"],\"action\":\"read\",\n  \"resource\":{\"type\":\"account\",\"id\":7,\"owner\":\"user-7\"}}}\n← {\"result\":true}"],
+[385,"GET /orders  (internet → gateway)\nAuthorization: Bearer eyJ…\n← gateway: token ✓, 37/100 requests this minute ✓"],
+[391,"POST /payments          (from a compromised pod)\nX-User-Id: admin\n(no Authorization header)\n\n← 401 Unauthorized"],
+[398,"POST /token\ngrant_type=urn:ietf:params:oauth:grant-type:token-exchange\n&subject_token=eyJ…(user's token)\n&subject_token_type=urn:ietf:params:oauth:token-type:access_token\n&audience=payments-api&scope=payments:charge"],
+[405,"mTLS handshake inside the mesh\norders   → cert SAN: spiffe://bank/ns/prod/sa/orders\npayments → cert SAN: spiffe://bank/ns/prod/sa/payments\n✓ both sides verified"],
+[433,"# client.properties\nbootstrap.servers=broker1:9093\nsecurity.protocol=SASL_SSL\nssl.truststore.location=/etc/kafka/truststore.jks"],
+[438,"sasl.mechanism = PLAIN | SCRAM-SHA-512 | GSSAPI | OAUTHBEARER\n(or security.protocol=SSL with a client certificate)"],
+[444,"1) POST https://auth.bank.example/token\n   grant_type=client_credentials&client_id=orders-svc&scope=kafka\n2) Kafka SaslAuthenticate request:\n   n,,\\x01auth=Bearer eyJhbGciOiJSUzI1NiIs…\\x01\\x01"],
+[450,"broker: JWT signature ✓ (JWKS)  exp ✓  iss ✓  aud=kafka ✓\n→ principal = User:orders-svc  (from sub)"],
+[457,"kafka-acls --add --allow-principal User:orders-svc \\\n  --operation Write --topic orders\nkafka-acls --add --allow-principal User:risk-app \\\n  --operation Read --topic orders --group risk-app"],
+[463,"broker: connections.max.reauth.ms=3600000\n→ client sends a fresh token on the SAME connection before the hour is up"],
+[469,"ProduceRequest topic=orders partition=2\nrecord key=order-42  value={…}\nheaders: traceparent=00-4bf9…, user-id=user-7   (no token per message)"],
+[482,"{\"alg\":\"none\"}.{\"sub\":\"admin\"}.   ← no signature at all\n{\"alg\":\"HS256\"} signed with your PUBLIC key as the HMAC secret\n→ both must be rejected"],
+[489,"token: \"aud\":\"reports-api\"  presented to orders-api\n→ must be rejected (401)"],
+[494,"✗ localStorage.setItem('access_token', …)   readable by any XSS\n✓ Set-Cookie: __Host-sid=…; HttpOnly; Secure; SameSite=Strict\n  (backend-for-frontend keeps the tokens server-side)"],
+[500,"✗ GET /orders?access_token=eyJ…   (ends up in logs, history, proxies)\n✗ log.info(\"auth header: {}\", header)\n✓ tokens only in headers; mask in logs"],
+[506,"GET /accounts/1, /2, /3 … /9999   (enumeration)\n← 429 Too Many Requests   Retry-After: 60"],
+[519,"OAuth 2.1 (draft): authorization_code + PKCE for all clients\n✗ implicit grant   ✗ password grant   ✗ tokens in query strings"],
+[526,"GET /orders\nAuthorization: DPoP eyJ…\nDPoP: eyJ0eXAiOiJkcG9wK2p3dCIsImFsZyI6IkVTMjU2Iiwiandr…\n  proof claims: htm=GET, htu=https://api.bank.example/orders, iat, jti"],
+[532,"navigator.credentials.get({ publicKey: { challenge, rpId: 'bank.example' } })\n→ device signs the challenge; no password crosses the wire"],
+[542,"GET /mcp → 401\nWWW-Authenticate: Bearer resource_metadata=\n  \"https://mcp.bank.example/.well-known/oauth-protected-resource\"\n→ agent runs OAuth 2.1 + PKCE, gets a token with aud = this MCP server"]];
+const TOKU='<span class="th">HEADER</span>\n{"alg":"RS256","typ":"JWT","kid":"2026-11"}\n\n<span class="tp">PAYLOAD</span>\n{\n  "iss": "https://auth.bank.example",\n  "sub": "user-7",\n  "aud": "orders-api",\n  "scope": "orders:read orders:write",\n  "roles": ["TRADER"],\n  "iat": 1765789800,\n  "exp": 1765790400,\n  "jti": "9f1c2e7a-…"\n}\n\n<span class="ts">SIGNATURE</span>\nRS256(base64url(header).base64url(payload), private key)';
+const hl=(s,keys)=>keys.reduce((a,k)=>a.split('"'+k+'"').join('<span class="hl">"'+k+'"</span>'),s);
+const TOK=[[0,'(no token yet)'],[24,TOKU],[147,hl(TOKU,['alg','kid'])],[154,hl(TOKU,['iss','sub','aud','exp'])],[162,hl(TOKU,['scope','roles'])],[169,TOKU],[188,hl(TOKU,['alg','kid'])],[204,hl(TOKU,['exp','iat'])],[209,hl(TOKU,['iss','aud'])],[214,hl(TOKU,['scope'])],[222,TOKU],
+[259,TOKU+'\n\n<span class="tp">ID TOKEN (for the app, not for APIs)</span>\n{"iss":"https://auth.bank.example","sub":"user-7",\n "aud":"trading-web","name":"Asha","email":"asha@…",\n "auth_time":1765789790,"amr":["pwd","otp"]}'],
+[287,'<span class="th">HEADER</span>\n{"alg":"RS256","kid":"2026-11"}\n\n<span class="tp">PAYLOAD (service token)</span>\n{\n  "iss": "https://auth.bank.example",\n  "sub": "orders-svc",\n  "client_id": "orders-svc",\n  "aud": "payments-api",\n  "scope": "payments:charge",\n  "exp": 1765790400\n}'],
+[302,TOKU],[364,hl(TOKU,['sub','roles'])],
+[400,'<span class="tp">EXCHANGED TOKEN (for Payments only)</span>\n{\n  "iss": "https://auth.bank.example",\n  "sub": "user-7",\n  "aud": "payments-api",\n  "scope": "payments:charge",\n  "act": {"sub": "orders-svc"},\n  "exp": 1765790100\n}'],
+[444,'<span class="tp">KAFKA CLIENT TOKEN</span>\n{\n  "iss": "https://auth.bank.example",\n  "sub": "orders-svc",\n  "aud": "kafka",\n  "scope": "kafka",\n  "exp": 1765790400\n}\n→ principal User:orders-svc'],
+[482,'<span class="th">FORGED</span>\n{"alg":"none"}  .  {"sub":"admin","scope":"orders:admin"}  .  (empty)'],
+[519,TOKU],
+[526,TOKU.replace('"jti": "9f1c2e7a-…"','"jti": "9f1c2e7a-…",\n  "cnf": {"jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"}')+'\n\n(cnf.jkt = thumbprint of the client\'s key: proof required)']];
+const CHECKS=[["Parse; alg is in the allowed list",188],["Find public key by kid (JWKS cache)",193],["Verify signature",199],["exp / nbf valid (±60 s skew)",204],["iss and aud match",209],["Scope / role / owner allows it",214]];
+const LOG=[[19,"[gateway] GET /orders/42 → 401 missing bearer token","r"],[25,"[gateway] token ✓ → route to orders-api","k"],[44,"[gateway] 401 invalid_token (signature)","r"],[51,"[orders-api] DELETE /orders/42 sub=user-7 scope=orders:read → 403","r"],[57,"[orders-api] GET /orders/42 sub=user-7 → 200","k"],
+[63,"[legacy-api] Basic auth for user asha (password checked on every call)","d"],[116,"[auth-server] signed access token sub=user-7 kid=2026-11 RS256","d"],[122,"[orders-api] fetched JWKS · 2 keys cached (2026-08, 2026-11)","k"],[130,"[orders-api] signature verified with public key 2026-11","k"],
+[185,"[orders-api] BearerTokenAuthenticationFilter: token received","d"],[189,"[orders-api] alg RS256 allowed","k"],[194,"[orders-api] JWKS cache hit kid=2026-11","k"],[200,"[orders-api] signature ✓","k"],[205,"[orders-api] exp in 512 s ✓ nbf ✓","k"],[210,"[orders-api] iss ✓ aud=orders-api ✓","k"],[215,"[orders-api] SCOPE_orders:read ✓ → GET /orders/42 200 (auth 0.2 ms)","k"],
+[241,"[auth-server] user asha authenticated (password + TOTP)","k"],[247,"[auth-server] code issued (60 s, single use)","d"],[256,"[auth-server] PKCE S256 verifier ✓ · code consumed","k"],[260,"[auth-server] issued access (600 s), refresh (8 h), id token","k"],[267,"[orders-api] GET /orders sub=user-7 → 200","k"],
+[282,"[auth-server] client orders-svc authenticated (private_key_jwt)","k"],[288,"[orders-svc] token cached until exp-60s","d"],[294,"[payments-api] POST /payments sub=orders-svc scope=payments:charge → 201","k"],[297,"[payments-api] POST /payments → 201 (same token)","k"],
+[310,"[orders-api] 401 Jwt expired 4 s ago","r"],[312,"[auth-server] refresh_token grant client=trading-web","d"],[316,"[auth-server] refresh rotated · family f81c","k"],[322,"[auth-server] REUSE of refresh token · family f81c revoked","r"],[334,"[orders-api] introspection active=true (cached 30 s)","d"],
+[365,"[orders-api] GET /accounts/880 sub=user-7 owner=user-12 → 403","r"],[369,"[orders-api] GET /accounts/7 owner ✓ → 200","k"],[374,"[opa] decision allow=true policy=bank.allow","k"],
+[386,"[gateway] client trading-web 37/100 req/min · token ✓","k"],[394,"[payments-api] 401 no bearer token (X-User-Id ignored)","r"],[400,"[auth-server] token-exchange orders-svc → aud=payments-api for sub=user-7","k"],[403,"[payments-api] sub=user-7 act=orders-svc → 201","k"],[406,"[istio-proxy] mTLS STRICT peer=spiffe://bank/ns/prod/sa/orders","k"],
+[434,"[broker-2] SASL_SSL listener :9093 · TLSv1.3","d"],[449,"[broker-2] SASL OAUTHBEARER from 10.4.2.17","d"],[451,"[broker-2] JWT valid via JWKS · principal=User:orders-svc","k"],[458,"[broker-2] ALLOWED Write Topic:orders User:orders-svc","k"],[460,"[broker-1] DENIED Write Topic:payments User:orders-svc","r"],[464,"[broker-2] session re-authenticated (expires in 60 min)","d"],[471,"[schema-registry] 401 missing basic/bearer credentials","r"],
+[483,"[orders-api] rejected token: alg none not allowed","r"],[490,"[orders-api] rejected token: aud=reports-api","r"],[507,"[gateway] 429 client=scraper-01 (rate limit)","r"]];
+const QUIZ=[[61,"Asha's token is valid, but she tries to delete someone else's order. 401 or 403?","403 Forbidden. Authentication worked (we know it's Asha); authorization failed. 401 means the caller isn't authenticated at all: no token, a forged one, or an expired one."],
+[181,"Can anyone read the contents of the JWT you send?","Yes. Header and payload are only Base64URL-encoded, not encrypted; anyone who sees the token can decode them. The signature only stops changes. Keep secrets and sensitive personal data out, or use an encrypted token (JWE)."],
+[221,"The Orders API validated the token without calling the authorization server. How?","It verified the signature with the auth server's public key, cached from the JWKS endpoint, then checked exp, iss, aud and scope locally. It only goes back for keys when it meets an unknown kid (key rotation)."],
+[274,"An attacker intercepts the authorization code in the redirect. Why can't they use it?","Exchanging the code needs the code_verifier, a random secret that never left the app. The attacker only saw its SHA-256 hash (the challenge), which can't be reversed. Codes are also single-use and expire in seconds."],
+[341,"A trader is fired at 10:00. Their JWT access token is valid until 10:09. What can you do?","Accept the short window (why lifetimes are short); revoke their refresh token and sessions so no new tokens are issued; for sensitive APIs, use opaque tokens with introspection, or check a deny-list of jti/sub on each request."],
+[477,"A Kafka producer's OAuth token expires after 10 minutes, but its connection stays open for days. What happens?","Without re-authentication, the broker keeps trusting the identity from connect time. Set connections.max.reauth.ms on the broker: clients must re-authenticate with a fresh token on the same connection, or be disconnected."]];
+// ---- restructure: new chapters for signing, JWKS rotation, JWT vs OAuth/OIDC, revocation ----
+const RM=t=>t<100?t:t<140?null:t<182?t+10:t<275?t+50:t<342?t+85:t+99;
+const remap=a=>a.map(e=>{const n=RM(e[0]);return n==null?null:[n].concat(e.slice(1))}).filter(Boolean);
+const addSort=(a,b)=>a.concat(b).sort((x,y)=>x[0]-y[0]);
+CAPS.splice(0,CAPS.length,...addSort(remap(CAPS),[
+[100,"Three building blocks sit under every token: TLS for the channel, hashing for fingerprints, and signatures. Let's watch a token actually get signed."],
+[106,"The whole journey runs inside TLS, so nobody on the network can copy the token. Tokens only ever travel over HTTPS."],
+[113,"Signing, step 1: the auth server builds the header and payload and Base64URL-encodes them."],
+[118,"Step 2: it hashes exactly those bytes with SHA-256, giving a 32-byte fingerprint of this content."],
+[123,"Step 3: it transforms the fingerprint with its private key. The result is the signature, attached as the third part of the token."],
+[129,"Verifying, at the API: it hashes the received header and payload itself…"],
+[134,"…and uses the auth server's public key to check the signature against that fingerprint. They match: the token is genuine and unmodified."],
+[140,"Now an attacker edits the payload to give himself orders:admin. The API's fresh hash no longer matches what was signed: rejected."],
+[145,"The public key can verify but never sign, so it's safe to hand to every API. And signed isn't encrypted: anyone can still read the payload."],
+[192,"How do APIs get the public key? From the JWKS endpoint: a JSON document listing the current public keys, each with a kid."],
+[198,"At startup each API fetches the JWKS once and caches it. After that there are no calls: the cached keys serve every request."],
+[204,"Each token's header carries a kid, telling the API which cached key to use. This one says 2026-08."],
+[209,"Key rotation, step 1: the auth server creates a new key pair, 2026-11, and publishes the new public key next to the old one."],
+[215,"Step 2: after APIs have had time to see it, the server signs new tokens with 2026-11. Older tokens still verify with 2026-08."],
+[221,"An API that meets an unknown kid refetches the JWKS once (rate-limited), finds the new key, caches it, and carries on."],
+[226,"Step 3: once every token signed with the old key has expired, 2026-08 is removed. If a private key ever leaks, it's removed at once, killing every token it signed."],
+[325,"People mix up JWT and OAuth all the time. They're different layers that work together."],
+[330,"JWT is a format: a compact way to write signed claims. It says nothing about how you obtain one."],
+[335,"OAuth 2.0 is a protocol for delegated access: the flows, the endpoints, the grant types. It doesn't define what an access token looks like."],
+[341,"So the access token may be a JWT, or an opaque random string the API must look up. Many providers issue JWTs; some issue opaque tokens."],
+[347,"OpenID Connect adds login on top of OAuth. Its ID token is always a JWT, and it's for the app, never for calling APIs."],
+[353,"JWTs also appear outside OAuth: client assertions, DPoP proofs, signed webhooks. JWT is the envelope; OAuth is the postal system."],
+[427,"Why is revoking a JWT so hard? Because it's checked in many places, by services that never ask the issuer."],
+[431,"Revoke it at the authorization server and nothing changes downstream: every copy keeps working until its exp."],
+[435,"The options: keep lifetimes short, push a deny-list of revoked jti values to every API, or use opaque tokens with introspection where instant revocation really matters."]]));
+CHAP.splice(0,CHAP.length,[0,"Overview"],[30,"AuthN vs AuthZ"],[62,"Evolution"],[100,"Signing & verifying"],[150,"JWT anatomy"],[192,"JWKS & key rotation"],[232,"Validating a JWT"],[272,"OAuth login + PKCE"],[325,"JWT vs OAuth vs OIDC"],[360,"Service to service"],[387,"Lifecycle & revocation"],[441,"Authorization models"],[479,"Microservices"],[527,"Kafka security"],[577,"Pitfalls"],[614,"What's next"]);
+CODE.splice(0,CODE.length,...addSort(remap(CODE),[[100,"// what Spring's NimbusJwtDecoder does for you:\nSignature.getInstance(\"SHA256withRSA\").initVerify(publicKey);\nsig.update(headerAndPayloadBytes); sig.verify(signatureBytes);"],[192,"spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://auth.bank.example/.well-known/jwks.json\n// Nimbus caches keys and refetches on an unknown kid"],[325,"OAuth 2.0 (RFC 6749) = how tokens are obtained\nJWT (RFC 7519) = what a token can look like\nOIDC = login (ID token) on top of OAuth"],[427,"// fast revocation for sensitive APIs\nJwtValidators.createDefaultWithIssuer(issuer) + custom DenyListValidator(jti)"]]));
+WIRE.splice(0,WIRE.length,...addSort(remap(WIRE),[
+[106,"TLS 1.3 handshake\n→ ClientHello (key share)\n← ServerHello + certificate for api.bank.example\n✓ keys agreed: everything after this is encrypted"],
+[113,"header  = {\"alg\":\"RS256\",\"typ\":\"JWT\",\"kid\":\"2026-11\"}\npayload = {\"sub\":\"user-7\",\"scope\":\"orders:read\",…}\n→ eyJhbGciOiJSUzI1NiIs… . eyJzdWIiOiJ1c2VyLTci…"],
+[118,"SHA-256( \"eyJhbGciOi…\" + \".\" + \"eyJzdWIiOi…\" )\n= 3f9a 07c2 e1b4 58d0 … 9c21   (32 bytes)"],
+[123,"signature = RSA-sign( 3f9a07c2…9c21, private key 2026-11 )\n          = kD6Z0f3Qm9yZW1zcGFj…  (256 bytes, Base64URL)\ntoken = header . payload . signature"],
+[129,"API receives:  eyJhbGciOi… . eyJzdWIiOi… . kD6Z0f3Q…\nSHA-256(header . payload) = 3f9a07c2…9c21"],
+[134,"RSA-verify( signature, public key 2026-11, 3f9a07c2…9c21 )\n→ true ✓  genuine, unmodified"],
+[140,"payload edited: \"scope\":\"orders:admin\"\nSHA-256(header . payload) = b71e44d0…0f3a\nRSA-verify(signature, public key, b71e44d0…) → false ✗\n← 401 invalid_token"],
+[192,"GET https://auth.bank.example/.well-known/jwks.json\n\n← {\"keys\":[\n   {\"kty\":\"RSA\",\"kid\":\"2026-08\",\"use\":\"sig\",\"alg\":\"RS256\",\"n\":\"xjlCRBqk…\",\"e\":\"AQAB\"}\n ]}"],
+[204,"Token header: {\"alg\":\"RS256\",\"kid\":\"2026-08\"}\n→ cached key 2026-08 → signature ✓"],
+[209,"← {\"keys\":[\n   {\"kid\":\"2026-08\", … },\n   {\"kid\":\"2026-11\",\"kty\":\"RSA\",\"use\":\"sig\",\"n\":\"0vx7agoe…\",\"e\":\"AQAB\"}  ← new\n ]}"],
+[215,"New tokens: {\"alg\":\"RS256\",\"kid\":\"2026-11\"}\nOld tokens (still valid until exp): {\"kid\":\"2026-08\"}"],
+[221,"payments-api: kid 2026-11 not in cache\n→ GET /.well-known/jwks.json (once, rate-limited)\n← 2 keys · cached · signature ✓"],
+[226,"← {\"keys\":[ {\"kid\":\"2026-11\", … } ]}   ← 2026-08 retired"],
+[330,"JWT (RFC 7519) = base64url(header) . base64url(payload) . base64url(signature)\n(just a format: no flows, no endpoints)"],
+[335,"OAuth 2.0 endpoints\n/authorize   /token   /introspect (RFC 7662)   /revoke (RFC 7009)\ngrant types: authorization_code, client_credentials, refresh_token, …"],
+[341,"\"access_token\": \"eyJhbGciOiJSUzI1NiIs…\"   ← JWT (RFC 9068 profile)\n          or\n\"access_token\": \"2YotnFZFEjr1zCsicMWpAA\"   ← opaque, needs /introspect"],
+[347,"scope=openid profile email\n→ \"id_token\": \"eyJ…\"   (always a JWT, aud = the app)\n+ GET /userinfo   + /.well-known/openid-configuration"],
+[353,"client_assertion=eyJ…        (client proves itself)\nDPoP: eyJ…                    (proof of key possession)\nX-Signature: eyJ…            (signed webhook)"],
+[427,"Copies of one token live in: browser, gateway, orders-api, payments-api, logs…\nPOST /revoke token=eyJ…  → auth server marks it revoked"],
+[431,"GET /orders  Authorization: Bearer eyJ…(revoked)\n← 200 OK   ✗ orders-api never asked the auth server"],
+[441,"GET /orders/42\nAuthorization: Bearer eyJ…\n\nSpring authorities from the token:\nSCOPE_orders:read  SCOPE_orders:write  ROLE_TRADER\n(+ attributes: branch=Chennai, limit=10L)"],
+[435,"deny-list event → {\"jti\":\"9f1c2e7a-…\",\"exp\":1765790400}\npushed to every API (e.g. via Kafka or Redis), kept only until exp\nGET /orders → 401 token revoked ✓"]]));
+TOK.splice(0,TOK.length,...addSort(remap(TOK),[[113,TOKU],[192,TOKU.replace('"kid":"2026-11"','"kid":"2026-08"')],[215,TOKU]]));
+CHECKS.forEach(c=>c[1]=RM(c[1]));
+LOG.splice(0,LOG.length,...addSort(remap(LOG),[[124,"[auth-server] signed access token sub=user-7 kid=2026-11 RS256","d"],[135,"[orders-api] signature verified with public key 2026-11","k"],[141,"[orders-api] 401 signature mismatch (payload modified)","r"],[199,"[orders-api] JWKS fetched · 1 key cached (2026-08)","k"],[199.5,"[payments-api] JWKS fetched · 1 key cached (2026-08)","k"],[205,"[orders-api] kid=2026-08 cache hit · signature ✓","k"],[210,"[auth-server] new key 2026-11 published (not yet signing)","d"],[216,"[auth-server] signing with kid=2026-11","d"],[222,"[payments-api] unknown kid=2026-11 → JWKS refetch · 2 keys","k"],[228,"[auth-server] key 2026-08 retired","d"],[432,"[orders-api] GET /orders sub=user-7 → 200 (token revoked upstream!)","r"],[437,"[orders-api] jti 9f1c… on deny-list → 401","k"]]));
+const Q0=remap(QUIZ);Q0.forEach(q=>{if(q[0]===426)q[0]=440});QUIZ.splice(0,QUIZ.length,...Q0,[231,"The auth server starts signing with a new key. Why don't APIs break?","The new public key was published in the JWKS before it was used, and APIs refetch the JWKS when they meet an unknown kid. Old tokens keep verifying because the old key stays published until they've all expired."],[359,"Is an OAuth access token always a JWT?","No. OAuth doesn't define the format. It can be a JWT the API validates locally, or an opaque string the API must check with /introspect. Only the OIDC ID token is always a JWT, and it isn't meant for APIs."]);QUIZ.sort((a,b)=>a[0]-b[0]);
+const fig=document.getElementById('fig');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const cl=x=>Math.min(1,Math.max(0,x)),ss=u=>u*u*(3-2*u);
+const mix=(a,b,u)=>new THREE.Vector3().lerpVectors(a,b,u);
+const arc=(a,b,u,h,z)=>{const p=mix(a,b,u),s=Math.sin(Math.PI*u);p.y+=s*(h||0);p.z+=s*(z||0);return p};
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0,0);fig.prepend(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,600);
+scene.add(new THREE.HemisphereLight(0xcffff0,0x0a1a16,.9));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(5,12,9);scene.add(dl);const fl=new THREE.DirectionalLight(0x9fe8ff,.35);fl.position.set(-6,4,10);scene.add(fl);
+const grid=new THREE.GridHelper(600,300,0x14453a,0x0c2621);grid.position.set(80,-3.2,0);scene.add(grid);
+const anim=[];
+function mats(m){const out=[];m.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>out.push(x))});return out}
+function add(m,k){k.sort((a,b)=>a[0]-b[0]);const ms=mats(m);ms.forEach(x=>{x.transparent=true});scene.add(m);anim.push({m,k,ms,base:ms.map(x=>x.userData.base==null?1:x.userData.base)});return m}
+function KB(){const k=[];const o={k,at(t,p,op,s){k.push([t,p.x,p.y,p.z,op==null?1:op,s==null?1:s]);return o},mv(t0,t1,a,b,h,z,op0,op1,s0,s1){op0=op0==null?1:op0;op1=op1==null?1:op1;s0=s0==null?1:s0;s1=s1==null?1:s1;for(let i=0;i<=8;i++){const u=i/8,e=ss(u),p=arc(a,b,e,h,z);k.push([t0+(t1-t0)*u,p.x,p.y,p.z,op0+(op1-op0)*e,s0+(s1-s0)*e])}return o}};return o}
+function vis(a,b,p,op,f){f=f||.5;op=op==null?1:op;return KB().at(a,p,0).at(a+f,p,op).at(b-f,p,op).at(b,p,0).k}
+function evalK(k,t){if(t<k[0][0])return[k[0][1],k[0][2],k[0][3],0,k[0][5]];const L=k[k.length-1];if(t>=L[0])return L.slice(1);let i=0;while(i<k.length-2&&t>=k[i+1][0])i++;const a=k[i],b=k[i+1],u=(t-a[0])/((b[0]-a[0])||1);const r=[];for(let j=1;j<6;j++)r.push(a[j]+(b[j]-a[j])*u);return r}
+const std=(c,e,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,emissive:c,emissiveIntensity:e==null?.25:e,roughness:.45},o||{}));
+const boxM=(w,h,d,c,e)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),std(c,e));
+const ball=(c,r)=>new THREE.Mesh(new THREE.SphereGeometry(r||.16,16,12),std(c,.8));
+function edgeBox(w,h,d,c,ec,op){const g=new THREE.Group();const mm=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.15,depthWrite:false});mm.userData.base=op==null?.3:op;g.add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mm));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w,h,d)),new THREE.LineBasicMaterial({color:ec})));return g}
+const labs=[];
+function lab(txt,cls,pos,a,b){const e=document.createElement('div');e.className='lab '+(cls||'');e.textContent=txt;e.style.opacity=0;fig.insertBefore(e,document.getElementById('cap'));labs.push({e,pos,a,b})}
+// palette
+const MINT=0x3ee6ad,AMB=0xffb020,VIO=0xa78bfa,SKY=0x38bdf8,COR=0xfb7185,RED=0xff4d64,GRN=0x22d38a,INK=0xe4f4ee,SLATE=0x2b4a43,DARK=0x163530;
+// shapes
+// ======= richer 3D models (built in-page, no external assets) =======
+const TEXC={};
+function ctex(key,w,h,draw){if(TEXC[key])return TEXC[key];const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;TEXC[key]=t;return t}
+const hexs=n=>'#'+n.toString(16).padStart(6,'0');
+const rr=(g,x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+const mstd=(c,e,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,emissive:c,emissiveIntensity:e==null?.15:e,roughness:.5,metalness:.15},o||{}));
+const texMat=t=>new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.55,roughness:.6});
+function faceBox(w,h,d,side,front,e){const s=mstd(side,e);return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),[s,s,s,s,texMat(front),s])}
+// --- icon painters (drawn on canvas) ---
+const ICON={
+ cart(g,x,y,s,c){g.strokeStyle=c;g.lineWidth=s*.08;g.lineJoin='round';g.beginPath();g.moveTo(x-s*.5,y-s*.35);g.lineTo(x-s*.32,y-s*.35);g.lineTo(x-s*.18,y+s*.18);g.lineTo(x+s*.38,y+s*.18);g.lineTo(x+s*.48,y-s*.2);g.lineTo(x-s*.26,y-s*.2);g.stroke();g.fillStyle=c;[[-.1,.36],[.3,.36]].forEach(([a,b])=>{g.beginPath();g.arc(x+a*s,y+b*s,s*.08,0,7);g.fill()})},
+ card(g,x,y,s,c){g.strokeStyle=c;g.lineWidth=s*.07;rr(g,x-s*.5,y-s*.32,s,s*.64,s*.08);g.stroke();g.fillStyle=c;g.fillRect(x-s*.5,y-s*.15,s,s*.12);g.fillRect(x-s*.35,y+s*.1,s*.25,s*.08)},
+ chart(g,x,y,s,c){g.strokeStyle=c;g.lineWidth=s*.08;g.beginPath();g.moveTo(x-s*.5,y+s*.3);g.lineTo(x-s*.2,y);g.lineTo(x+s*.05,y+s*.15);g.lineTo(x+s*.45,y-s*.35);g.stroke();g.beginPath();g.moveTo(x+s*.25,y-s*.35);g.lineTo(x+s*.45,y-s*.35);g.lineTo(x+s*.45,y-s*.15);g.stroke()},
+ bell(g,x,y,s,c){g.fillStyle=c;g.beginPath();g.moveTo(x-s*.38,y+s*.22);g.quadraticCurveTo(x-s*.3,y-s*.45,x,y-s*.45);g.quadraticCurveTo(x+s*.3,y-s*.45,x+s*.38,y+s*.22);g.closePath();g.fill();g.beginPath();g.arc(x,y+s*.32,s*.09,0,7);g.fill()},
+ shield(g,x,y,s,c){g.fillStyle=c;g.beginPath();g.moveTo(x,y-s*.5);g.lineTo(x+s*.4,y-s*.32);g.quadraticCurveTo(x+s*.4,y+s*.25,x,y+s*.5);g.quadraticCurveTo(x-s*.4,y+s*.25,x-s*.4,y-s*.32);g.closePath();g.fill();g.strokeStyle='#10201b';g.lineWidth=s*.08;g.beginPath();g.moveTo(x-s*.17,y);g.lineTo(x-s*.03,y+s*.15);g.lineTo(x+s*.2,y-s*.14);g.stroke()},
+ key(g,x,y,s,c){g.strokeStyle=c;g.lineWidth=s*.1;g.beginPath();g.arc(x-s*.25,y,s*.17,0,7);g.stroke();g.beginPath();g.moveTo(x-s*.08,y);g.lineTo(x+s*.48,y);g.moveTo(x+s*.3,y);g.lineTo(x+s*.3,y+s*.17);g.moveTo(x+s*.43,y);g.lineTo(x+s*.43,y+s*.13);g.stroke()},
+ log(g,x,y,s,c){for(let i=0;i<4;i++){g.fillStyle=c;g.globalAlpha=1-i*.18;g.fillRect(x-s*.5,y-s*.42+i*s*.24,s*(.55+((i*37)%40)/100),s*.16)}g.globalAlpha=1},
+ up(g,x,y,s,c){g.fillStyle=c;g.beginPath();g.moveTo(x,y-s*.45);g.lineTo(x+s*.35,y-s*.05);g.lineTo(x+s*.13,y-s*.05);g.lineTo(x+s*.13,y+s*.4);g.lineTo(x-s*.13,y+s*.4);g.lineTo(x-s*.13,y-s*.05);g.lineTo(x-s*.35,y-s*.05);g.closePath();g.fill()},
+ down(g,x,y,s,c){g.save();g.translate(x,y);g.rotate(Math.PI);ICON.up(g,0,0,s,c);g.restore()},
+ scale(g,x,y,s,c){g.strokeStyle=c;g.fillStyle=c;g.lineWidth=s*.07;g.beginPath();g.moveTo(x,y-s*.45);g.lineTo(x,y+s*.4);g.moveTo(x-s*.25,y+s*.42);g.lineTo(x+s*.25,y+s*.42);g.moveTo(x-s*.42,y-s*.3);g.lineTo(x+s*.42,y-s*.3);g.stroke();[-1,1].forEach(k=>{g.beginPath();g.arc(x+k*s*.35,y,s*.14,0,Math.PI);g.fill()})},
+ schema(g,x,y,s,c){g.fillStyle=c;g.font='bold '+(s*.6)+'px monospace';g.textAlign='center';g.textBaseline='middle';g.fillText('{ }',x,y)},
+ skull(g,x,y,s,c){g.fillStyle=c;g.beginPath();g.arc(x,y-s*.08,s*.33,0,7);g.fill();g.fillRect(x-s*.18,y+s*.15,s*.36,s*.2);g.fillStyle='#200';[-1,1].forEach(k=>{g.beginPath();g.arc(x+k*s*.13,y-s*.1,s*.08,0,7);g.fill()})}};
+// --- server rack with an icon panel ---
+function serverModel(title,icon,accent,w,h){w=w||1.7;h=h||2.2;const g=new THREE.Group();const acc=hexs(accent);
+ const t=ctex('srv'+title+icon+accent,256,Math.round(256*h/w),(c,W,H)=>{c.fillStyle='#0c1b19';c.fillRect(0,0,W,H);c.fillStyle=acc;c.fillRect(0,0,W,10);c.font='bold 26px IBM Plex Sans, sans-serif';c.textAlign='center';c.fillText(title,W/2,46);ICON[icon](c,W/2,H*.42,W*.42,acc);for(let i=0;i<3;i++){const y=H*.66+i*H*.1;c.fillStyle='#16302b';rr(c,22,y,W-44,H*.07,6);c.fill();[0,1,2].forEach(k=>{c.fillStyle=k===0?'#3ee6ad':(k===1&&i===1)?'#ffb020':'#1f6f5a';c.beginPath();c.arc(40+k*16,y+H*.035,4.5,0,7);c.fill()});c.fillStyle='#24443d';c.fillRect(W*.45,y+H*.025,W*.4,H*.02)}});
+ const body=faceBox(w,h,w*.75,0x15302b,t,.1);g.add(body);
+ const top=new THREE.Mesh(new THREE.BoxGeometry(w*1.04,.08,w*.8),mstd(accent,.6));top.position.y=h/2+.04;g.add(top);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(w*1.08,.12,w*.82),mstd(0x0a1513,.05));base.position.y=-h/2-.06;g.add(base);
+ return g}
+// --- small service pod (hexagonal) ---
+function podModel(title,icon,accent){const g=new THREE.Group();const hex=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,1.1,6),mstd(0x15302b,.1));hex.rotation.y=Math.PI/6;g.add(hex);
+ const ring=new THREE.Mesh(new THREE.CylinderGeometry(.88,.88,.08,6),mstd(accent,.7));ring.rotation.y=Math.PI/6;ring.position.y=.58;g.add(ring);
+ const t=ctex('pod'+title+icon+accent,256,256,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='rgba(12,27,25,.9)';rr(c,8,8,W-16,H-16,30);c.fill();c.strokeStyle=hexs(accent);c.lineWidth=6;rr(c,8,8,W-16,H-16,30);c.stroke();ICON[icon](c,W/2,H*.44,W*.5,hexs(accent));c.fillStyle='#e4f4ee';c.font='bold 30px IBM Plex Sans, sans-serif';c.textAlign='center';c.fillText(title,W/2,H*.88)});
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.05),new THREE.MeshBasicMaterial({map:t,transparent:true}));p.position.set(0,.05,.77);g.add(p);return g}
+// --- person ---
+function personModel(skin,shirt,opts){opts=opts||{};const g=new THREE.Group();const S=mstd(skin,.12),C=mstd(shirt,.25),D=mstd(opts.pants||0x1d2b3a,.08);
+ const torso=new THREE.Mesh(new THREE.CylinderGeometry(.34,.4,.85,16),C);torso.position.y=.05;g.add(torso);
+ const sh=new THREE.Mesh(new THREE.SphereGeometry(.34,16,10,0,7,0,Math.PI/2),C);sh.position.y=.47;g.add(sh);
+ [-.17,.17].forEach(x=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.13,.12,.75,10),D);l.position.set(x,-.75,0);g.add(l);const f=new THREE.Mesh(new THREE.BoxGeometry(.2,.1,.32),mstd(0x111a22,.05));f.position.set(x,-1.13,.07);g.add(f)});
+ [-1,1].forEach(k=>{const a=new THREE.Mesh(new THREE.CylinderGeometry(.09,.08,.75,10),C);a.position.set(k*.45,.05,0);a.rotation.z=k*.18;g.add(a);const hnd=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),S);hnd.position.set(k*.52,-.33,0);g.add(hnd)});
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.14,10),S);neck.position.y=.62;g.add(neck);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.27,20,16),S);head.position.y=.88;g.add(head);
+ if(opts.hood){const hood=new THREE.Mesh(new THREE.ConeGeometry(.42,.75,20,1,true),C);hood.material.side=THREE.DoubleSide;hood.position.y=1.0;g.add(hood);const sh2=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),mstd(0x05080a,0));sh2.position.set(0,.86,.04);g.add(sh2);[-.09,.09].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.04,8,6),mstd(0xff2244,1.2));e.position.set(x,.9,.3);g.add(e)})}
+ else{const hair=new THREE.Mesh(new THREE.SphereGeometry(.285,20,12,0,7,0,Math.PI*.55),mstd(opts.hair||0x1b1410,.05));hair.position.y=.9;hair.rotation.x=-.25;g.add(hair);[-.09,.09].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),mstd(0x0b0b0b,0));e.position.set(x,.9,.245);g.add(e)});const sm=new THREE.Mesh(new THREE.TorusGeometry(.07,.014,6,12,Math.PI),mstd(0x5a2a2a,0));sm.position.set(0,.8,.25);sm.rotation.z=Math.PI;g.add(sm)}
+ if(opts.badge){const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.26,.03),mstd(0xffffff,.4));b.position.set(.14,.15,.4);g.add(b)}
+ g.scale.setScalar(opts.s||1);return g}
+// --- laptop showing a trading chart ---
+function laptopModel(){const g=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(2,.08,1.3),mstd(0x9aa7b4,.08,{metalness:.6,roughness:.35}));base.position.y=-.55;g.add(base);
+ const kb=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.75),new THREE.MeshStandardMaterial({map:ctex('kb',256,128,(c,W,H)=>{c.fillStyle='#2a333d';c.fillRect(0,0,W,H);c.fillStyle='#3d4854';for(let r=0;r<4;r++)for(let k=0;k<12;k++)c.fillRect(6+k*20.6,6+r*28,17,22)})}));kb.rotation.x=-Math.PI/2;kb.position.set(0,-.505,.1);g.add(kb);
+ const t=ctex('screen',512,320,(c,W,H)=>{c.fillStyle='#071a2a';c.fillRect(0,0,W,H);c.fillStyle='#38bdf8';c.font='bold 26px IBM Plex Sans, sans-serif';c.fillText('Trading app',18,36);c.fillStyle='#9fbdb3';c.font='18px IBM Plex Mono, monospace';c.fillText('NIFTY 24,512 ▲0.8%',300,34);let y=220;for(let i=0;i<18;i++){const o=y,cl=y+((i*53)%60)-34;y=cl;const up=cl<o;c.fillStyle=up?'#3ee6ad':'#ff5d73';c.fillRect(26+i*26,Math.min(o,cl),14,Math.max(4,Math.abs(o-cl)));c.fillRect(32+i*26,Math.min(o,cl)-10,2,Math.abs(o-cl)+20)}c.fillStyle='#3ee6ad';rr(c,W-150,H-56,130,40,8);c.fill();c.fillStyle='#06231b';c.font='bold 22px IBM Plex Sans, sans-serif';c.fillText('BUY',W-108,H-28)});
+ const lid=new THREE.Group();const sb=new THREE.Mesh(new THREE.BoxGeometry(2,1.3,.06),mstd(0x9aa7b4,.08,{metalness:.6,roughness:.35}));lid.add(sb);const sc=new THREE.Mesh(new THREE.PlaneGeometry(1.84,1.14),new THREE.MeshBasicMaterial({map:t}));sc.position.z=.035;lid.add(sc);lid.position.set(0,.1,-.62);lid.rotation.x=-.18;g.add(lid);return g}
+// --- gateway: two pillars, beam sign, barrier arm ---
+function gatewayModel(){const g=new THREE.Group();const st=mstd(0x3a2f63,.15),acc=mstd(VIO,.7);
+ [-1,1].forEach(k=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.42,2.6,.6),st);p.position.set(k*1.05,.1,0);g.add(p);const s=new THREE.Mesh(new THREE.BoxGeometry(.06,2.2,.62),acc);s.position.set(k*1.05,.1,0);g.add(s)});
+ const t=ctex('gwsign',512,96,(c,W,H)=>{c.fillStyle='#1b1533';c.fillRect(0,0,W,H);c.fillStyle='#c4b5fd';c.font='bold 54px Space Grotesk, sans-serif';c.textAlign='center';c.fillText('API GATEWAY',W/2,66)});
+ const beam=faceBox(2.6,.5,.7,0x3a2f63,t,.2);beam.position.y=1.55;g.add(beam);
+ const arm=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.1),new THREE.MeshStandardMaterial({map:ctex('arm',128,8,(c,W,H)=>{for(let i=0;i<8;i++){c.fillStyle=i%2?'#ff5d73':'#ffffff';c.fillRect(i*16,0,16,H)}})}));arm.position.set(0,-.25,.4);g.add(arm);
+ const lamp=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),mstd(GRN,1));lamp.position.set(-1.05,1.2,.32);g.add(lamp);
+ g.position.y=-.1;const w=new THREE.Group();w.add(g);w.position.y=0;return w}
+// --- noticeboard (JWKS) ---
+function boardModel(){const g=new THREE.Group();const t=ctex('jwksboard',512,190,(c,W,H)=>{c.fillStyle='#0e2420';c.fillRect(0,0,W,H);c.strokeStyle='#9fbdb3';c.lineWidth=6;c.strokeRect(3,3,W-6,H-6);c.fillStyle='#9fbdb3';c.font='22px JetBrains Mono, monospace';c.fillText('{"keys": [ … ]}',20,40)});
+ const b=faceBox(4.4,1.6,.12,0x214a42,t,.1);g.add(b);[-1.8,1.8].forEach(x=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.6,8),mstd(0x5b6f6a,.05));l.position.set(x,-1.5,-.02);g.add(l)});return g}
+// --- moving items ---
+function envelopeModel(c,label){const g=new THREE.Group();const red=c===RED;const t=ctex('env'+(label||'')+c,256,160,(x,W,H)=>{x.fillStyle=red?'#ffd6dc':'#f4fbf8';x.fillRect(0,0,W,H);x.strokeStyle=red?'#ff4d64':'#9fbdb3';x.lineWidth=6;x.beginPath();x.moveTo(4,4);x.lineTo(W/2,H*.58);x.lineTo(W-4,4);x.stroke();x.strokeRect(3,3,W-6,H-6);x.fillStyle=red?'#c2283f':'#0a7a5a';x.font='bold 30px JetBrains Mono, monospace';x.textAlign='center';x.fillText(label||'GET',W/2,H-20)});
+ const m=faceBox(1,.62,.06,red?0xffd6dc:0xf4fbf8,t,.25);g.add(m);const seal=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.02,14),mstd(red?RED:GRN,.8));seal.rotation.x=Math.PI/2;seal.position.set(0,.05,.05);seal.scale.setScalar(1.5);g.add(seal);g.userData.wobble=1;return g}
+function ticketModel(s,variant){s=s||1;const g=new THREE.Group();const v=variant||'jwt';
+ const t=ctex('tk'+v,320,180,(c,W,H)=>{const bg={jwt:'#f7f3ff',id:'#fff4dc',svc:'#e6f6ff',xch:'#e6f6ff',bad:'#ffe0e5'}[v];c.fillStyle=bg;rr(c,0,0,W,H,18);c.fill();
+  const st=[['#fb7185',.24],['#a78bfa',.42],['#38bdf8',.24]];let x=14;st.forEach(([col,f])=>{c.fillStyle=col;rr(c,x,14,(W-40)*f,26,6);c.fill();x+=(W-40)*f+6});
+  c.fillStyle='#1d1a33';c.font='bold 46px Space Grotesk, sans-serif';c.fillText({jwt:'JWT',id:'ID',svc:'SVC',xch:'JWT',bad:'JWT'}[v],18,98);c.font='20px JetBrains Mono, monospace';c.fillStyle='#4a4766';c.fillText({jwt:'sub: user-7',id:'name: Asha',svc:'sub: orders-svc',xch:'aud: payments',bad:'tampered'}[v],18,134);c.fillText({jwt:'exp: 10 min',id:'aud: the app',svc:'exp: 10 min',xch:'act: orders',bad:'✗ sig'}[v],18,160);
+  c.fillStyle=v==='bad'?'#ff4d64':'#ffb020';c.beginPath();c.arc(W-58,H-62,40,0,7);c.fill();c.fillStyle='#fff';c.font='bold 22px Space Grotesk, sans-serif';c.textAlign='center';c.fillText(v==='bad'?'✗':'RS256',W-58,H-55)});
+ const m=faceBox(.78*s,.44*s,.03*s,0xf7f3ff,t,.3);g.add(m);const glow=new THREE.Mesh(new THREE.PlaneGeometry(.95*s,.6*s),new THREE.MeshBasicMaterial({color:v==='id'?AMB:VIO,transparent:true,opacity:.25}));glow.position.z=-.03*s;glow.material.userData.base=.3;g.add(glow);g.userData.wobble=1;return g}
+function couponModel(txt,col){const g=new THREE.Group();const t=ctex('cp'+txt,200,100,(c,W,H)=>{c.fillStyle=hexs(col);rr(c,0,0,W,H,12);c.fill();c.setLineDash([8,6]);c.strokeStyle='#10201b';c.lineWidth=3;c.strokeRect(10,10,W-20,H-20);c.setLineDash([]);c.fillStyle='#10201b';c.font='bold 34px Space Grotesk, sans-serif';c.textAlign='center';c.fillText(txt,W/2,H/2+12)});g.add(faceBox(.8,.4,.04,col,t,.4));g.userData.wobble=1;return g}
+function parcelModel(){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(.46,.36,.36),mstd(0xc8955a,.2));g.add(b);const tp=new THREE.Mesh(new THREE.BoxGeometry(.47,.07,.37),mstd(0x3ee6ad,.6));g.add(tp);g.userData.spin=1;return g}
+
+function tokenG(s,v){return ticketModel((s||1)*1.9,v)}
+function tokenG_old(s){s=s||1;const g=new THREE.Group();const p=[[COR,.34,-.47],[VIO,.52,0],[SKY,.34,.47]];p.forEach(([c,w,x])=>{const m=boxM(w*s,.36*s,.12*s,c,.45);m.position.x=x*s;g.add(m)});return g}
+function keyG(c,s){s=s||1;const g=new THREE.Group();const r=new THREE.Mesh(new THREE.TorusGeometry(.17*s,.06*s,8,20),std(c,.6));r.position.x=-.25*s;g.add(r);const b=boxM(.46*s,.08*s,.08*s,c,.6);b.position.x=.12*s;g.add(b);const t1=boxM(.06*s,.14*s,.08*s,c,.6);t1.position.set(.26*s,-.09*s,0);g.add(t1);const t2=boxM(.06*s,.1*s,.08*s,c,.6);t2.position.set(.14*s,-.07*s,0);g.add(t2);return g}
+function lockG(c){const g=new THREE.Group();g.add(boxM(.5,.42,.2,c,.4));const sh=new THREE.Mesh(new THREE.TorusGeometry(.17,.05,8,20,Math.PI),std(c,.4));sh.position.y=.21;g.add(sh);return g}
+function personG(c){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.35,.45,1.1,16),std(c,.3));b.position.y=-.2;g.add(b);const h=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),std(c,.3));h.position.y=.65;g.add(h);return g}
+function gateG(c){const g=new THREE.Group();[-.9,.9].forEach(x=>{const p=boxM(.3,2.4,.6,c,.3);p.position.x=x;g.add(p)});const l=boxM(2.1,.3,.6,c,.3);l.position.y=1.3;g.add(l);return g}
+function tube(a,b,c,op,r){const d=b.clone().sub(a),L=d.length();const m=new THREE.Mesh(new THREE.CylinderGeometry(r||.55,r||.55,L,20,1,true),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.3,side:THREE.DoubleSide,depthWrite:false}));m.material.userData.base=op||.18;const g=new THREE.Group();m.quaternion.setFromUnitVectors(V(0,1,0),d.clone().normalize());m.position.copy(d.clone().multiplyScalar(.5));g.add(m);return g}
+function linkG(a,b,c){const g=new THREE.Group();g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0,0,0),b.clone().sub(a)]),new THREE.LineBasicMaterial({color:c})));return g}
+const sendPk=(a,b,t0,t1)=>add(parcelModel(),KB().at(t0,a,0).mv(t0,t1,a,b,.3,0,1,1).at(t1+.2,b,0).k);
+const showAt=(m,a,b,p,op)=>add(m,vis(a,b,p,op));
+const ENVL={[MINT]:'GET',[AMB]:'302',[SKY]:'POST',[RED]:'GET',[GRN]:'GET'};
+const FZ=V(0,0,.9);
+const send=(c,a,b,t0,t1,h,r,lb)=>(r==null?(a=a.clone().add(FZ),b=b.clone().add(FZ)):0,add(r==null?envelopeModel(c,lb||ENVL[c]||'GET'):ball(c,r),KB().at(t0,a,0).mv(t0,t1,a,b,h==null?.6:h,0,1,1).at(t1+.25,b,0).k));
+const sendTok=(a,b,t0,t1,hold,s,h,v)=>(a=a.clone().add(FZ),b=b.clone().add(FZ),add(tokenG(s||.8,v),KB().at(t0,a,0).mv(t0,t1,a,b,h==null?.5:h,0,1,1).at(t1+(hold==null?.4:hold),b,1).at(t1+(hold==null?.4:hold)+.3,b,0).k));
+const up=(p,y,x,z)=>p.clone().add(V(x||0,y||0,z||0));
+
+// ======= MAIN STREET =======
+const USER=V(-16,0,0),CLIENT=V(-10,0,0),AS=V(-3,0,-7),GW=V(2,0,0),ORD=V(8,0,0),PAY=V(14,0,0);
+const MAIN_A=0,MAIN_B=END+1;
+add(personModel(0xc68863,0x2fb98c,{badge:1}),vis(9,MAIN_B,USER));lab('User · Asha','',up(USER,-1.5),9,MAIN_B);
+add(laptopModel(),vis(9,MAIN_B,CLIENT));lab('Trading app (client)','',up(CLIENT,-.95),9,MAIN_B);
+add(serverModel('AUTH SERVER','shield',AMB,2,2.6),vis(9,30,AS));add(serverModel('AUTH SERVER','shield',AMB,2,2.6),vis(62,MAIN_B,AS));lab('Authorization server','',up(AS,-1.8),9,30);lab('Authorization server','',up(AS,-1.8),62,MAIN_B);
+add(gatewayModel(),vis(0,MAIN_B,GW));lab('API gateway','',up(GW,-1.6),0,MAIN_B);
+add(serverModel('ORDERS API','cart',MINT),vis(0,MAIN_B,ORD));lab('Orders API','',up(ORD,-1.45),0,MAIN_B);
+add(serverModel('PAYMENTS API','card',MINT),vis(9,232,PAY));add(serverModel('PAYMENTS API','card',MINT),vis(272,MAIN_B,PAY));lab('Payments API','',up(PAY,-1.45),9,232);lab('Payments API','',up(PAY,-1.45),272,MAIN_B);
+// ch0
+send(RED,CLIENT,GW,19,21);lab('401 Unauthorized','r',up(GW,1.9),21,24.5);
+sendTok(CLIENT,GW,24,25.5,0);sendTok(GW,ORD,25.6,27,1.5);lab('200 OK','g',up(ORD,1.4),27,30);
+// ch1 gates
+const G1=V(-.2,0,0),G2=V(4.2,0,0);
+add(edgeBox(.25,2.6,2.2,0x0c4a3c,MINT,.35),vis(30,62,G1));lab('AuthN: who are you?','big',up(G1,2),30,62);
+add(edgeBox(.25,2.6,2.2,0x3a2a5c,VIO,.35),vis(36,62,G2));lab('AuthZ: are you allowed?','big',up(G2,2),36,62);
+send(RED,CLIENT,G1,42,44);lab('401 · no valid token','r',up(G1,-2.4),44,48.5);
+sendTok(CLIENT,G1,49,50.5,0);sendTok(G1,G2,50.5,51.6,.6);lab('AuthN ✓','g',up(G1,-2.4),50.5,54);lab('403 · scope orders:read can’t DELETE','r',up(G2,-2.4),51.8,55);
+sendTok(CLIENT,G1,55,56.3,0);sendTok(G1,G2,56.3,57.2,0);sendTok(G2,ORD,57.2,58.2,1.5);lab('AuthN ✓','g',up(G1,-2.4),56.3,61.5);lab('AuthZ ✓','g',up(G2,-2.4),57.2,61.5);lab('200 OK','g',up(ORD,1.4),58.3,61.5);
+
+// ======= EVOLUTION ROW =======
+const EVX=[-84,-78,-72,-66,-60],EVY=-1.6;
+const EVN=[['Basic auth','password on every call'],['Session + cookie','server remembers you'],['API key','identifies the app, not the user'],['OAuth 2.0 + JWT','signed, short-lived, verifiable anywhere'],['Zero trust','verify every hop']];
+const evItem=i=>{const g=new THREE.Group();if(i===0){g.add(boxM(1.2,.7,.08,0xe4f4ee,.2))}else if(i===1){const c=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.16,24),std(0xc98a3a,.3));c.rotation.x=Math.PI/2;g.add(c)}else if(i===2){g.add(keyG(AMB,2))}else if(i===3){g.add(tokenG(1.6))}else{const l=lockG(MINT);l.scale.setScalar(1.6);g.add(l)}return g};
+EVX.forEach((x,i)=>{const t0=62+i*7;add(boxM(3,.4,2,SLATE,.15),vis(t0,100,V(x,EVY,0)));add(evItem(i),vis(t0+.3,100,V(x,0,0)));lab(EVN[i][0],'big',V(x,1.4,0),t0+.3,100);lab(EVN[i][1],'s',V(x,-2.3,0),t0+.6,t0+7.2);
+ add(ball(i<2?RED:i<3?AMB:GRN,.13),KB().at(t0+1,V(x-2.6,0,1),0).mv(t0+1,t0+2.5,V(x-2.6,0,1),V(x-.8,0,1),.4,0,1,1).at(t0+2.8,V(x-.8,0,1),0).k)});
+lab('1990s','n',V(-84,-3,0),62,100);lab('2000s','n',V(-78,-3,0),69,100);lab('2000s–','n',V(-72,-3,0),76,100);lab('2012 · 2015','n',V(-66,-3,0),83,100);lab('today','n',V(-60,-3,0),90,100);
+
+// ======= SIGNING WORKSHOP (ch3) =======
+const SGX=-44,VFX=-29;
+add(edgeBox(5.6,1,1.6,0x4a3510,AMB,.45),vis(100,150,V(SGX+1.5,-1.9,0)));lab('Authorization server (signs)','big',V(SGX+1.5,-2.9,0),100,150);
+add(edgeBox(6.4,1,1.6,0x0f4a3a,MINT,.45),vis(100,150,V(VFX+1.8,-1.9,0)));lab('Orders API (verifies)','big',V(VFX+1.8,-2.9,0),100,150);
+add(tube(V(SGX+5.3,.9,0),V(VFX-2.5,.9,0),SKY,.16,.7),vis(106,150,V(SGX+5.3,.9,0)));lab('inside TLS (HTTPS)','s',V((SGX+VFX)/2+1,2,0),106,150);
+const HS=V(SGX-1.2,.9,0),PS=V(SGX+.4,.9,0);
+showAt(boxM(1.2,.7,.25,COR,.5),113,150,HS);showAt(boxM(1.6,.7,.25,VIO,.5),113,150,PS);
+lab('header','s',up(HS,.75),113,128);lab('payload','s',up(PS,.75),113,128);
+const H1=V(SGX+2.2,.9,0);const cone=()=>{const c=new THREE.Mesh(new THREE.ConeGeometry(.5,.9,20),std(0x9fbdb3,.25));c.rotation.z=Math.PI/2;return c};
+add(cone(),vis(117,150,H1));lab('SHA-256','s',up(H1,-.8),117,150);
+send(COR,HS,H1,118,119.3,.3,.1);send(VIO,PS,H1,118.3,119.6,.3,.1);
+const FP1=V(SGX+3.4,.9,0);showAt(boxM(.45,.45,.45,AMB,.7),119.6,150,FP1);lab('fingerprint 3f9a…9c21','k',up(FP1,.75),119.8,123);
+add(keyG(AMB,1.7),KB().at(123,up(FP1,2.4),0).at(123.5,up(FP1,2.4),1).mv(123.5,124.8,up(FP1,2.4),up(FP1,.7),0,0,1,1).at(126,up(FP1,.7),1).at(150,up(FP1,1.9),1).at(150.1,up(FP1,1.9),0).k);lab('private key 2026-11 (never leaves)','y',up(FP1,2.9),123,150);
+add(boxM(.9,.7,.25,SKY,.6),KB().at(125,FP1,0).at(125.4,up(FP1,0,.75),1).at(150,up(FP1,0,.75),1).at(150.1,up(FP1,0,.75),0).k);lab('signature','s',up(FP1,-.75,.75),125.4,128);
+sendTok(up(FP1,0,-1),V(VFX-2.2,.9,0),126,128.6,.2,1.1,.3);
+// verifier side
+const HV=V(VFX-1.3,1.6,0),PV=V(VFX,1.6,0),SV_=V(VFX-.6,.1,0);
+showAt(boxM(1,.6,.22,COR,.5),128.8,150,HV);add(boxM(1.3,.6,.22,VIO,.5),KB().at(128.8,PV,0).at(129.3,PV,1).at(140,PV,1).at(140.4,PV,1,1).at(150,PV,1).at(150.1,PV,0).k);showAt(boxM(1,.6,.22,SKY,.55),128.8,150,SV_);
+add(boxM(1.34,.64,.24,RED,.8),vis(140,150,PV));lab('scope → orders:admin','r',up(PV,.75),140.3,150);
+const H2=V(VFX+1.6,1.6,0);add(cone(),vis(129,150,H2));send(COR,HV,H2,129.5,130.7,.2,.1);send(VIO,PV,H2,129.8,131,.2,.1);
+const FA=V(VFX+2.9,1.6,0),FB=V(VFX+2.9,.1,0);
+add(boxM(.42,.42,.42,AMB,.7),vis(131,140.3,FA));lab('3f9a…9c21','k',up(FA,0,0).add(V(1.3,0,0)),131,140.3);
+add(boxM(.42,.42,.42,RED,.8),vis(141.5,150,FA));lab('b71e…0f3a','r',up(FA,0,0).add(V(1.3,0,0)),141.5,150);
+add(keyG(SKY,1.5),vis(133,150,V(VFX+1.5,.1,0)));lab('public key 2026-11 (verify only)','',V(VFX+1.5,-.85,0),134,150);
+send(SKY,SV_,V(VFX+1.5,.1,0),134,135,.2,.1);add(boxM(.42,.42,.42,AMB,.7),vis(135.5,150,FB));lab('3f9a…9c21','k',FB.clone().add(V(1.3,0,0)),135.5,150);
+lab('= match ✓ genuine','g',V(VFX+4.9,.85,0),136.5,140.3);lab('≠ ✗ 401 rejected','r',V(VFX+4.9,.85,0),142,150);
+
+// ======= JWT ANATOMY (ch4) =======
+const JX=40,JH=V(JX-4.6,0,0),JP=V(JX,0,0),JS=V(JX+4.7,0,0);
+showAt(boxM(2.6,1.7,.4,COR,.45),150,192,JH);add(boxM(4.6,1.7,.4,VIO,.45),vis(150,192,JP));showAt(boxM(2.4,1.7,.4,SKY,.45),150,192,JS);
+showAt(ball(INK,.14),151,192,V(JX-3,0,0));showAt(ball(INK,.14),151,192,V(JX+3.2,0,0));
+lab('HEADER','big',up(JH,1.3),151,192);lab('PAYLOAD · claims','big',up(JP,1.3),151,192);lab('SIGNATURE','big',up(JS,1.3),151,192);
+lab('{"alg":"RS256","kid":"2026-11"}','k',up(JH,-1.4,-.4),157,192);
+lab('"iss":"https://auth.bank.example"  "sub":"user-7"','k',up(JP,-2),164,192);lab('"aud":"orders-api"  "exp":1765790400','k',up(JP,-2.5),164,192);
+lab('"scope":"orders:read orders:write"  "roles":["TRADER"]','k',up(JP,-3),172,192);
+lab('Base64URL: anyone can decode it','y',V(JX-3.2,2.3,0),179,192);
+lab('RS256(header.payload, private key)','k',up(JS,-1.4,.9),160,192);
+add(boxM(4.66,1.74,.44,RED,.7),vis(185,192,JP));lab('✗ signature no longer matches','r',V(JX+4.4,2.3,0),185.5,192);
+
+// ======= JWKS & ROTATION (ch5) =======
+const KX=200,AUS=V(KX-6,0,0),BRD=V(KX,2.4,0),A1=V(KX+6,1.7,0),A2=V(KX+6,-1.7,0),C1=V(KX+8.2,1.7,0),C2=V(KX+8.2,-1.7,0);
+add(serverModel('AUTH SERVER','shield',AMB,2,2.6),vis(192,232,AUS));lab('Authorization server','',up(AUS,-1.8),192,232);
+add(boardModel(),vis(192,232,BRD));lab('/.well-known/jwks.json (public)','big',up(BRD,1.2),192,232);
+add(serverModel('ORDERS','cart',MINT,1.4,1.5),vis(192,232,A1));lab('orders-api','',up(A1,-1.05),192,232);
+add(serverModel('PAYMENTS','card',MINT,1.4,1.5),vis(192,232,A2));lab('payments-api','',up(A2,-1.05),192,232);
+add(edgeBox(1.6,1,1,0x10302a,SKY,.4),vis(198,232,C1));add(edgeBox(1.6,1,1,0x10302a,SKY,.4),vis(198,232,C2));lab('JWKS cache','s',up(C1,0,1.6),198,232);lab('JWKS cache','s',up(C2,0,1.6),198,232);
+const K8=V(KX-1.3,2.5,.3),K11=V(KX+1.3,2.5,.3);
+add(keyG(0xf59e0b,1.3),vis(192,228.5,K8));lab('2026-08','k',up(K8,-.55),192,228.5);
+add(keyG(SKY,1.3),vis(209,232,K11));lab('2026-11 new','k',up(K11,-.55),209,232);
+add(keyG(0xf59e0b,1.2),vis(192,228.5,up(AUS,.9,-.2,.8)));lab('private 2026-08','s',up(AUS,1.6,-.2,.8),192,209);
+add(keyG(SKY,1.2),vis(209,232,up(AUS,.9,.6,.8)));lab('private 2026-11','s',up(AUS,2.3,.6,.8),209,232);
+send(MINT,A1,BRD,198,199.2,.4);send(MINT,A2,BRD,198.3,199.5,.4);
+add(keyG(0xf59e0b,.9),KB().at(199.2,K8,0).mv(199.2,200.6,K8,up(C1,.15,-.3),.5,0,1,1).at(228,up(C1,.15,-.3),1).at(228.5,up(C1,.15,-.3),0).k);
+add(keyG(0xf59e0b,.9),KB().at(199.5,K8,0).mv(199.5,200.9,K8,up(C2,.15,-.3),.5,0,1,1).at(228,up(C2,.15,-.3),1).at(228.5,up(C2,.15,-.3),0).k);
+sendTok(AUS,A1,204,206,1.2);lab('kid 2026-08 → cached key ✓','g',up(A1,1.1),206,209.5);
+lab('1 · publish new key first','y',up(BRD,-1.2),209.5,215);
+sendTok(AUS,A2,215,217,1);lab('2 · now signing with 2026-11','y',up(AUS,2.4),215,221);
+lab('kid 2026-11? not in cache','r',up(A2,1.1),217.5,221);
+send(RED,A2,BRD,221,222.2,.4);add(keyG(SKY,.9),KB().at(222.2,K11,0).mv(222.2,223.6,K11,up(C2,.15,.35),.5,0,1,1).at(232,up(C2,.15,.35),1).k);lab('refetch once → ✓','g',up(A2,1.1),223.6,226.5);
+add(keyG(SKY,.9),KB().at(223,K11,0).mv(223,224.4,K11,up(C1,.15,.35),.5,0,1,1).at(232,up(C1,.15,.35),1).k);
+lab('3 · old key retired after its tokens expire','y',up(BRD,-1.2),226.5,232);
+
+// ======= VALIDATION (ch6) at ORD =======
+sendTok(GW,ORD,232,234,37);
+const CK=i=>V(ORD.x+2.1,2.55-i*.55,.6);
+CHECKS.forEach((c,i)=>{showAt(boxM(.32,.32,.32,0x3a5a52,.15),232,272,CK(i));showAt(boxM(.36,.36,.36,GRN,.7),c[1],272,CK(i));lab((i+1)+' · '+c[0],'s',CK(i).clone().add(V(2.2,0,0)),233,272)});
+add(edgeBox(1,.7,.7,0x10302a,SKY,.45),vis(242,272,up(ORD,1.6,-1.6)));lab('JWKS cache','s',up(ORD,2.3,-1.6),242,272);
+lab('200 OK · auth 0.2 ms','g',up(ORD,-2.1),264.5,272);
+
+// ======= OAUTH + PKCE (ch7) =======
+add(couponModel('VERIFIER',AMB),vis(278,325,up(CLIENT,1.3,-.5)));lab('code_verifier (secret)','y',up(CLIENT,1.95,-.4),278,290);
+add(couponModel('HASH',0x9fbdb3),vis(280,325,up(CLIENT,1.3,.55)));lab('challenge = SHA256(verifier)','s',up(CLIENT,2.6,.6),280.5,290);
+send(AMB,CLIENT,AS,284,287,1.2);lab('/authorize + challenge','',mix(CLIENT,AS,.5).add(V(0,1.8,0)),284.5,290);
+send(MINT,USER,AS,290,293,1.4,null,'LOGIN');lab('password + MFA, or passkey','g',up(AS,2.2),292,296);
+add(lockG(MINT),vis(291,296,up(AS,1.7,1.3)));
+add(couponModel('CODE',AMB),KB().at(296,AS,0).mv(296,299,AS,up(CLIENT,.8),1.2,0,1,1).at(302,up(CLIENT,.8),1).at(302.3,up(CLIENT,.8),0).k);lab('code (one-time, 60 s)','y',mix(AS,CLIENT,.5).add(V(0,2.2,0)),297,301);
+send(AMB,CLIENT,AS,302,304.5,1.2,null,'POST');lab('/token: code + verifier','',mix(CLIENT,AS,.5).add(V(0,2.2,0)),302.5,305.5);
+lab('SHA256(verifier) == challenge ✓','g',up(AS,2.2),305,309);
+sendTok(AS,CLIENT,309,311.5,3.5,.8,1);add(couponModel('REFRESH',AMB),KB().at(309.2,AS,0).mv(309.2,311.7,AS,up(CLIENT,.6,0,.5),1.1,0,1,1).at(325,up(CLIENT,.6,0,.5),1).k);
+add(tokenG(.55,'id'),KB().at(309.4,AS,0).mv(309.4,311.9,AS,up(CLIENT,1.1,0,.5),1.2,0,1,1).at(325,up(CLIENT,1.1,0,.5),1).k);
+lab('access · refresh · ID token','y',up(CLIENT,2.3),312,316);
+sendTok(CLIENT,GW,315,316.5,0);sendTok(GW,ORD,316.5,318,1.5);lab('Authorization: Bearer …','k',mix(CLIENT,ORD,.5).add(V(0,1.6,0)),315,320);lab('200 OK','g',up(ORD,1.4),318,322);
+
+// ======= JWT vs OAUTH vs OIDC layers (ch8) =======
+const LX=240;
+const layer=(y,c,txt,sub,t0)=>{add(edgeBox(11,.3,5,c,c,.28),vis(t0,360,V(LX,y,0)));lab(txt,'big',V(LX-3.6,y+.35,2.7),t0,360);lab(sub,'s',V(LX-3.6,y-.3,2.7),t0+.4,360)};
+layer(-2.2,VIO,'JWT','a token FORMAT · RFC 7519',330);layer(.6,MINT,'OAuth 2.0','a PROTOCOL · flows & endpoints',335);layer(3.4,AMB,'OpenID Connect','LOGIN on top of OAuth · ID token',347);
+add(tokenG(1.6),vis(330,360,V(LX,-1.6,0)));lab('header.payload.signature','k',V(LX+2.6,-1.6,1.4),330.5,360);
+[[-3.5,'client'],[0,'auth server'],[3.5,'API']].forEach(([x,n])=>{add(boxM(1.3,.6,.8,SLATE,.25),vis(335,360,V(LX+x,1.1,-1.2)));lab(n,'s',V(LX+x,1.75,-1.2),335.3,360)});
+for(let i=0;i<4;i++){const t=336+i*6;send(MINT,V(LX-3.5,1.2,-.6),V(LX,1.2,-.6),t,t+1.2,.5,.12);send(MINT,V(LX,1.2,-.6),V(LX-3.5,1.2,-.6),t+1.6,t+2.8,.5,.12);send(MINT,V(LX-3.5,1.2,-.6),V(LX+3.5,1.2,-.6),t+3,t+4.4,.8,.12)}
+add(tokenG(1),vis(341,360,V(LX+2.3,1.25,1.4)));lab('access token as JWT','k',V(LX+2.3,.4,2.2),341.3,360);
+add(boxM(1,.36,.12,0x8a9a96,.2),vis(342,360,V(LX+4.6,1.25,1.4)));lab('…or opaque string','k',V(LX+4.9,-.15,2.2),342.3,360);
+add(tokenG(1,'id'),vis(347,360,V(LX+1.6,4.05,1.2)));lab('ID token: always a JWT, for the app','y',V(LX+1.6,4.8,1.2),347.3,360);
+[['client assertion',-3.6],['DPoP proof',-1.6],['signed webhook',.6]].forEach(([n,dx],i)=>{add(tokenG(.6),vis(353+i*.4,360,V(LX+8.4,-1.9+i*1.3,0)));lab(n,'s',V(LX+10.2,-1.9+i*1.3,0),353+i*.4,360)});
+lab('JWT outside OAuth:','n',V(LX+9.2,2,0),353,360);
+
+// ======= SERVICE TO SERVICE (ch9) =======
+send(SKY,ORD,AS,365,367.5,1.3);lab('client_credentials + signed assertion','',mix(ORD,AS,.5).add(V(0,2.2,0)),365.5,370);
+sendTok(AS,ORD,372,374.5,1.5,.8,1.2,'svc');lab('sub: orders-svc · aud: payments-api','k',up(ORD,1.6),373,378);
+[378,381,384].forEach((t,i)=>sendTok(ORD,PAY,t,t+1.3,.3,.7,null,'svc'));lab('same cached token reused','g',up(PAY,1.4),378.5,387);
+lab('no user involved','s',up(ORD,-2.1),360,387);
+
+// ======= LIFECYCLE & REVOCATION (ch10) =======
+add(tokenG(.8),vis(387,394,up(CLIENT,1.3)));
+add(new THREE.Mesh(new THREE.TorusGeometry(.55,.06,8,40),std(AMB,.6)),KB().at(387,up(CLIENT,1.3),0,1).at(387.5,up(CLIENT,1.3),1,1).at(393.6,up(CLIENT,1.3),1,.15).at(394,up(CLIENT,1.3),0,.1).k);
+lab('access token · 10 min','y',up(CLIENT,2.2),387.5,394);
+add(couponModel('REFRESH',AMB),vis(387,406,up(CLIENT,.6,0,.7)));lab('refresh · 8 h','s',up(CLIENT,.2,1.3,.5),387.5,396);
+send(RED,CLIENT,ORD,394,395.8,1);lab('401 · Jwt expired','r',up(ORD,1.4),395.8,399);
+add(couponModel('REFRESH',AMB),KB().at(396,up(CLIENT,.6,0,.5),0).mv(396,398,up(CLIENT,.6,0,.5),AS,1,0,1,1).at(398.3,AS,0).k);
+sendTok(AS,CLIENT,400,402,4,.8,1);add(couponModel('REFRESH',GRN),KB().at(400.2,AS,0).mv(400.2,402.2,AS,up(CLIENT,.6,0,.5),1,0,1,1).at(412,up(CLIENT,.6,0,.5),1).at(412.3,up(CLIENT,.6,0,.5),0).k);
+lab('rotated: old refresh token is now dead','g',up(CLIENT,2.2),401.5,406);
+const ATT=V(-10,0,5);add(personModel(0x6b4a3a,0x3a0d16,{hood:1,pants:0x15090c}),vis(405.5,412,ATT));lab('attacker with OLD refresh token','r',up(ATT,-1.5),405.8,412);
+send(RED,ATT,AS,406,408.5,1.2);lab('reuse detected → family revoked','r',up(AS,2.2),408.5,412);
+lab('issued JWT: no recall, valid until exp','y',up(ORD,1.4),412,418);
+[418,420,422,424].forEach(t=>{send(SKY,ORD,AS,t,t+.9,.8,.12);send(GRN,AS,ORD,t+1,t+1.9,.8,.12)});lab('POST /introspect (cached briefly)','',mix(ORD,AS,.5).add(V(0,2,0)),418,427);
+// revocation sequence
+const COP=[GW,ORD,PAY];
+COP.forEach((p,i)=>{add(tokenG(.6),KB().at(427+i*.3,up(p,1.5),0).at(427.5+i*.3,up(p,1.5),1).at(435.8,up(p,1.5),1).at(436.5,up(p,1.5),0).k);add(tokenG(.62),vis(436.6+i*.4,441,up(p,1.5)));});
+COP.forEach((p,i)=>{lab('copy · still valid','g',up(p,2.25),431.3,435.5);add(boxM(.72,.44,.2,RED,.8),vis(437+i*.4,441,up(p,1.5)))});
+lab('POST /revoke ✓ (only here)','r',up(AS,2.2),430.8,435);
+COP.forEach((p,i)=>send(RED,AS,up(p,1.5),435.5+i*.2,437+i*.4,1,.12));lab('deny-list of jti pushed to every API','y',up(AS,2.2),435.5,441);
+COP.forEach(p=>lab('✗ revoked','r',up(p,2.25),437.6,441));
+
+// ======= AUTHZ MODELS (ch11) =======
+[['Scopes · what the app may do',446,1.3,MINT],['Roles · RBAC',451,2.1,VIO],['Attributes · ABAC (owner, branch, limit)',457,2.9,AMB]].forEach(([n,t,z,c])=>{add(edgeBox(3,2.2,.06,c,c,.18),vis(t,479,up(ORD,0,-.3,z)));lab(n,'',up(ORD,.9+(z-1.3)*.55,-3.4,z),t+.3,479)});
+const A7=up(ORD,-2.8,-1.3),A880=up(ORD,-2.8,1.3);
+add(boxM(1.3,.8,.8,0x0f4a3a,.3),vis(462,479,A7));lab('acct 7 (user-7)','s',up(A7,-.75),462,479);
+add(boxM(1.3,.8,.8,0x4a0f1a,.3),vis(462,479,A880));lab('acct 880 (user-12)','s',up(A880,-.75),462,479);
+sendTok(GW,ORD,463,464.5,0,.7);send(RED,ORD,A880,464.5,466,.4);lab('sub user-7 ≠ owner → 403','r',up(A880,.8),466,471);
+send(GRN,ORD,A7,467.5,469,.4);lab('owner ✓ 200','g',up(A7,.8),469,473);
+const OPA=up(ORD,3.4);add(serverModel('POLICY','scale',AMB,1.6,1.3),vis(471,479,OPA));lab('Policy engine (OPA / Cedar)','',up(OPA,1.05),471.3,479);
+[472.5,475].forEach(t=>{send(AMB,ORD,OPA,t,t+.9,.2,.12);send(GRN,OPA,ORD,t+1.1,t+2,.2,.12)});
+
+// ======= MICROSERVICES (ch12) =======
+const MX=70,MCL=V(MX-14,0,0),MGW=V(MX-8,0,0),OR=V(MX-1,1.9,0),PY=V(MX+6,1.9,0),PO=V(MX-1,-1.9,0),NT=V(MX+6,-1.9,0),AS2=V(MX+2.5,5.2,-3),RG=V(MX+12,-4,0);
+{const l=laptopModel();l.scale.setScalar(.7);const w=new THREE.Group();w.add(l);add(w,vis(479,527,MCL))}lab('client','s',up(MCL,-1),479,527);
+{const gm=gatewayModel();gm.scale.setScalar(.75);const w=new THREE.Group();w.add(gm);add(w,vis(479,527,MGW))}lab('gateway','s',up(MGW,-1.6),479,527);
+[[OR,'orders','cart'],[PY,'payments','card'],[PO,'positions','chart'],[NT,'notifications','bell']].forEach(([p,n,ic])=>{add(podModel('',ic,MINT),vis(479,527,p));lab(n,'',up(p,-.95),479,527);add(boxM(.45,.9,.5,SKY,.5),vis(504,527,up(p,0,-1.35,.3)))});
+add(serverModel('AUTH','shield',AMB,1.3,1.6),vis(479,527,AS2));lab('auth server','s',up(AS2,-1.05),479,527);
+sendTok(MCL,MGW,484,485.5,0,.7);sendTok(MGW,OR,485.5,487,.6,.7);lab('edge: token ✓ + rate limit','g',up(MGW,1.9),485,490);
+add(podModel('','skull',RED),vis(490,497,RG));lab('compromised pod','r',up(RG,-1),490,497);
+send(RED,RG,PY,491,493.5,1,null,'POST');lab('X-User-Id: admin (no token)','r',mix(RG,PY,.5).add(V(1,1,0)),491.5,494);lab('401 · headers aren’t proof','r',up(PY,1.1),493.6,497);
+send(SKY,OR,AS2,497,498.6,.6);sendTok(AS2,OR,499,500.6,.2,.55);lab('token exchange → aud: payments-api','k',up(AS2,1.1),499,504);sendTok(OR,PY,501,502.6,.8,.55);
+[[OR,PY],[OR,PO],[PY,NT],[PO,NT]].forEach(([a,b])=>{const pa=up(a,0,-1.35,.3),pb=up(b,0,-1.35,.3);add(linkG(pa,pb,MINT),vis(504.5,527,pa))});
+lab('mTLS · spiffe://bank/ns/prod/sa/orders','k',up(OR,1.2,-1.5),505,527);
+lab('workload: mTLS cert','g',mix(OR,PY,.5).add(V(.6,1.15,0)),512,527);lab('user: token (sub user-7)','y',mix(OR,PY,.5).add(V(.6,.5,0)),512.5,527);
+[513,517,521].forEach(t=>sendTok(OR,PY,t,t+1.4,.2,.5));
+
+// ======= KAFKA (ch13) =======
+const KZ=100,PR=V(KZ-8,0,0),B=[V(KZ,2.2,0),V(KZ,0,0),V(KZ,-2.2,0)],CO=V(KZ+8,0,0),AS3=V(KZ,5.6,-3),SR=V(KZ+6.5,-4.6,0);
+add(podModel('','up',MINT),vis(527,577,PR));lab('producer · orders-svc','',up(PR,-1.05),527,577);
+B.forEach((p,i)=>{add(serverModel('BROKER '+(i+1),'log',SKY,1.5,1.45),vis(527,577,p));lab('broker '+(i+1),'s',up(p,0,-1.8),527,577)});
+add(podModel('','down',MINT),vis(527,577,CO));lab('consumer · risk-app','',up(CO,-1.05),527,577);
+add(serverModel('AUTH','shield',AMB,1.3,1.6),vis(527,577,AS3));lab('auth server','s',up(AS3,-1.05),527,577);
+add(tube(up(PR,0,1.2),up(B[1],0,-1.1),SKY,.16,.5),vis(532,577,up(PR,0,1.2)));add(tube(up(B[1],0,1.1),up(CO,0,-1.2),SKY,.16,.5),vis(532,577,up(B[1],0,1.1)));lab('TLS (SASL_SSL :9093)','s',mix(PR,B[1],.5).add(V(0,.9,0)),532,577);
+lab('SASL: SCRAM · Kerberos · mTLS · OAUTHBEARER','y',up(B[0],1.4),537,543);
+send(SKY,PR,AS3,543,544.6,.8,null,'POST');sendTok(AS3,PR,545,546.6,.2,.6);sendTok(PR,B[1],547,548.6,.6,.7);lab('token sent once, at connect','k',mix(PR,B[1],.5).add(V(0,1.7,0)),547,552);
+lab('JWT ✓ → principal User:orders-svc','g',up(B[0],1.4),549.3,556);
+lab('ACL  User:orders-svc  WRITE  topic orders','k',up(B[2],-1.5,-4,1.2),556,577);lab('ACL  User:risk-app  READ  orders · group risk-app','k',up(B[2],-2.3,-4,1.2),556.3,577);
+for(let i=0;i<16;i++){const t=556+i*1.2,b=B[i%3];sendPk(PR,b,t,t+.9);sendPk(b,CO,t+1,t+1.9)}
+sendTok(PR,B[1],563,564.4,.3,.5);sendTok(PR,B[1],570,571.4,.3,.5);lab('re-auth: fresh token, same connection','y',up(B[0],1.4),562.5,568);
+add(podModel('','schema',VIO),vis(568,577,SR));lab('Schema Registry: its own HTTP auth','',up(SR,-.85),568.3,577);
+lab('records carry headers, not tokens','s',up(CO,1.3),568.5,577);
+
+// ======= PITFALLS (ch14) =======
+const PX=[120,127,134,141,148],PT=[581,588,593,599,605];
+const PN=[['alg: none / RS256→HS256','pin algorithms in config'],['no aud / iss check','validate aud + iss'],['token in localStorage','BFF + HttpOnly cookie'],['tokens in URLs & logs','headers only · mask logs'],['BOLA · no rate limit','ownership checks · throttling']];
+PX.forEach((x,i)=>{add(boxM(1,1,1,RED,.5),KB().at(PT[i],V(x,-1,0),0).at(PT[i]+.6,V(x,.2,0),1).at(PT[i]+3,V(x,.2,0),1).at(PT[i]+3.4,V(x,.2,0),0).k);add(lockG(GRN),KB().at(PT[i]+3,V(x,.2,0),0,.6).at(PT[i]+3.5,V(x,.2,0),1,1.6).at(614,V(x,.2,0),1,1.6).at(614.1,V(x,.2,0),0).k);
+ add(boxM(3.4,.3,2,SLATE,.15),vis(577,614,V(x,-.8,0)));lab('✗ '+PN[i][0],'r',V(x,1.4+(i%2)*.7,0),PT[i]+.3,614);lab('✓ '+PN[i][1],'g',V(x,-1.6-(i%2)*.7,0),PT[i]+3,614)});
+
+// ======= FUTURE (ch15) =======
+const FX=170,FT=[[618,'OAuth 2.1 (draft)',MINT],[625,'DPoP · sender-bound tokens',SKY],[631,'Passkeys',AMB],[636,'Workload identity',VIO],[641,'AI agents · MCP + OAuth',COR],[645,'Post-quantum crypto',0x9fbdb3]];
+FT.forEach(([t,n,c],i)=>{const a=(i-2.5)*.42,p=V(FX+Math.sin(a)*12.5,.4+(i%2)*1.8,-Math.cos(a)*6+6);add(edgeBox(2.8,1.4,.3,c,c,.35),KB().at(t,up(p,-1.5),0).at(t+.8,p,1).at(END,up(p,.3),1).k);lab(n,'big',up(p,1.15),t+.5,END+1)});
+add(tokenG(1.2),KB().at(626,V(FX-3,-1,4),0).at(626.5,V(FX-3,-1,4),1).at(631,V(FX-3,-1,4),1).at(631.4,V(FX-3,-1,4),0).k);add(keyG(SKY,1.2),vis(626.6,631,V(FX-1.6,-1,4)));lab('token + proof of key = usable','k',V(FX-2.3,-1.8,4),627,631);
+add(tokenG(1.2),KB().at(627.5,V(FX+2,-1,4),0).at(628,V(FX+2,-1,4),1).at(631,V(FX+2,-1,4),1).at(631.4,V(FX+2,-1,4),0).k);lab('stolen token alone = useless','r',V(FX+2,-1.8,4),628,631);
+
+// ======= CAMERA =======
+const KF=[[0,[4,4,16],[5,0,0]],[8,[4,4,16],[5,0,0]],[12,[-1,6,30],[-1,0,-2]],[29,[-1,6,30],[-1,0,-2]],
+[32,[2,3,14],[2,.5,0]],[61,[2,3,14],[2,.5,0]],
+[64,[-84,3,12],[-84,0,0]],[70,[-78,3,12],[-78,0,0]],[77,[-72,3,12],[-72,0,0]],[84,[-66,3,12],[-66,0,0]],[91,[-60,3,12],[-60,0,0]],[95,[-72,6,30],[-72,0,0]],[99,[-72,6,30],[-72,0,0]],
+[102,[-37,4,22],[-37,.4,0]],[112,[-37,4,22],[-37,.4,0]],[115,[-41.5,2,11.5],[-41.5,.2,0]],[127,[-41.5,2,11.5],[-41.5,.2,0]],[130,[-27,2,11.5],[-27,.2,0]],[144,[-27,2,11.5],[-27,.2,0]],[147,[-35,4,21],[-35,.4,0]],[149,[-35,4,21],[-35,.4,0]],
+[152,[40,2,17],[40,0,0]],[156,[40,2,17],[40,0,0]],[158,[36.5,1,8.5],[36.3,0,0]],[162,[36.5,1,8.5],[36.3,0,0]],[165,[40.4,.6,10],[40.2,-.6,0]],[177,[40.4,.6,10],[40.2,-.6,0]],[180,[40,2,17],[40,0,0]],[191,[40,2,17],[40,0,0]],
+[194,[202,4,19],[202.5,.3,0]],[231,[202,4,19],[202.5,.3,0]],
+[234,[10.8,1.6,9.5],[11,.9,0]],[271,[10.8,1.6,9.5],[11,.9,0]],
+[274,[-9,4.5,17],[-8,.4,-3]],[314,[-9,4.5,17],[-8,.4,-3]],[317,[-2,6,26],[0,.5,-3]],[324,[-2,6,26],[0,.5,-3]],
+[327,[241.5,5,21],[241.5,.6,0]],[359,[241.5,5,21],[241.5,.6,0]],
+[362,[6,6,21],[6,.5,-3]],[386,[6,6,21],[6,.5,-3]],
+[389,[-3,6,23],[-2,.5,-3]],[426,[-3,6,23],[-2,.5,-3]],[429,[2,6,26],[2,.5,-3]],[440,[2,6,26],[2,.5,-3]],
+[443,[5.5,2.8,16],[7.5,.2,0]],[478,[5.5,2.8,16],[7.5,.2,0]],
+[481,[69,5,24],[69,.3,0]],[526,[69,5,24],[69,.3,0]],
+[529,[100,4,24],[100,.3,0]],[576,[100,4,24],[100,.3,0]],
+[579,[134,5,33],[134,0,0]],[613,[134,5,33],[134,0,0]],
+[616,[170,4,24],[170,.6,2]],[646,[170,4,24],[170,.6,2]],[END,[170,6,30],[170,.6,2]]];
+function camAt(t){let a=KF[0],b=KF[KF.length-1];for(let n=0;n<KF.length-1;n++)if(t>=KF[n][0]&&t<=KF[n+1][0]){a=KF[n];b=KF[n+1];break}const u=ss(cl((t-a[0])/((b[0]-a[0])||1)));return[mix(V(...a[1]),V(...b[1]),u),mix(V(...a[2]),V(...b[2]),u)]}
+let yaw=0,pitch=0,drag=null;
+fig.addEventListener('pointerdown',e=>{if(e.target.closest('.primer,.quiz'))return;drag={x:e.clientX,y:e.clientY,yaw,pitch};fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!drag)return;yaw=drag.yaw-(e.clientX-drag.x)*.005;pitch=Math.max(-.5,Math.min(.6,drag.pitch+(e.clientY-drag.y)*.004))});
+fig.addEventListener('pointerup',()=>drag=null);fig.addEventListener('pointercancel',()=>drag=null);
+function size(){const w=fig.clientWidth,h=fig.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(fig);size();
+const P={mint:'#3ee6ad',amb:'#ffb020',vio:'#a78bfa',sky:'#38bdf8',cor:'#fb7185',red:'#ff5d73',green:'#3ee6ad',dim:'#3d5a52',ink:'#e4f4ee',soft:'#9fbdb3',node:'#123a31',dark:'#0b2a24'};
+const an=(n,v,d,x)=>'<animate attributeName="'+n+'" values="'+v+'" dur="'+d+'s" repeatCount="indefinite"'+(x?' '+x:'')+'/>';
+const rc=(x,y,w,h,f,s,inner,rx)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(rx==null?6:rx)+'" fill="'+f+'"'+(s?' stroke="'+s+'" stroke-width="2"':'')+'>'+(inner||'')+'</rect>';
+const tx=(x,y,s,o)=>{o=o||{};return '<text x="'+x+'" y="'+y+'" fill="'+(o.f||P.ink)+'" font-size="'+(o.z||13)+'" font-weight="'+(o.w||600)+'" text-anchor="'+(o.an||'middle')+'" font-family="'+(o.m?'JetBrains Mono,monospace':'IBM Plex Sans,sans-serif')+'">'+s+(o.in||'')+'</text>'};
+const ci=(x,y,r,f,inner,s)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'"'+(s?' stroke="'+s+'" stroke-width="2"':'')+'>'+(inner||'')+'</circle>';
+const li=(x1,y1,x2,y2,s,w,inner,dash)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+s+'" stroke-width="'+(w||2)+'"'+(dash?' stroke-dasharray="'+dash+'"':'')+'>'+(inner||'')+'</line>';
+const dot=(x1,y1,x2,y2,d,b,f,r)=>ci(x1,y1,r||6,f||P.mint,an('cx',x1+';'+x2+';'+x2,d,'begin="'+(b||0)+'s" keyTimes="0;.6;1"')+an('cy',y1+';'+y2+';'+y2,d,'begin="'+(b||0)+'s" keyTimes="0;.6;1"')+an('opacity','0;1;1;0',d,'begin="'+(b||0)+'s" keyTimes="0;.1;.7;1"'));
+const nd=(x,y,l,s,f,w)=>{w=w||70;return rc(x-w/2,y-20,w,40,f||P.node,s||P.mint)+tx(x,y+5,l,{z:12})};
+const fade=(s,b,d)=>'<g opacity="0">'+s+an('opacity','0;0;1;1;0',d||6,'keyTimes="0;'+(b/(d||6)).toFixed(2)+';'+Math.min(.95,(b/(d||6))+.05).toFixed(2)+';.9;1"')+'</g>';
+const blink=(x,y,f,d)=>ci(x,y,5,f,an('opacity','1;.15;1',d||1.2));
+const SV=s=>'<svg viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg">'+s+'</svg>';
+const tok=(x,y,s)=>{s=s||1;return rc(x,y,22*s,14*s,P.cor,null,'',2)+rc(x+24*s,y,32*s,14*s,P.vio,null,'',2)+rc(x+58*s,y,22*s,14*s,P.sky,null,'',2)};
+const key=(x,y,c)=>ci(x,y,7,'none',null,c||P.amb)+li(x+7,y,x+26,y,c||P.amb,3)+li(x+20,y,x+20,y+6,c||P.amb,3)+li(x+25,y,x+25,y+5,c||P.amb,3);
+const lock=(x,y,c)=>'<path d="M'+(x-7)+' '+y+' v-6 a7 7 0 0 1 14 0 v6" fill="none" stroke="'+(c||P.mint)+'" stroke-width="3"/>'+rc(x-11,y,22,17,c||P.mint,null,'',3);
+const person=(x,y,c)=>ci(x,y-14,8,c||P.mint)+'<path d="M'+(x-13)+' '+(y+14)+' q13 -26 26 0z" fill="'+(c||P.mint)+'"/>';
+const ok=(x,y,s)=>tx(x,y,'✓',{f:P.green,z:s||20,w:800}),no=(x,y,s)=>tx(x,y,'✗',{f:P.red,z:s||20,w:800});
+const PRIMERS=[
+{why:"An API is a door into your data and your money. Securing it comes down to two questions on every request, who is calling and what may they do, plus making sure nobody can eavesdrop on or forge the answers. First, meet the cast that appears in every scene.",terms:[
+["API endpoint","A URL your service exposes, such as GET /orders/42. Anything that can reach it over the network can try to call it, including attackers and bots.","A bank counter window: anyone can walk up and ask.",SV(nd(250,100,'GET /orders/42','',null,120)+[30,60,90].map((y,i)=>rc(20,y+10,60,30,'#0f3b5a',P.sky)+tx(50,y+30,['app','script','bot'][i],{z:11})).join('')+dot(80,55,190,95,2.4,0)+dot(80,85,190,100,2.4,.6)+dot(80,115,190,105,2.4,1.2,P.red)+tx(160,180,'anyone who can reach it can try',{z:12,f:P.soft}))],
+["Client","The software making the call: a web app, mobile app, another service, a script, or an AI agent. It is not the same thing as the user.","The car, not the driver.",SV(person(60,100)+tx(60,150,'user',{z:12,f:P.soft})+li(80,100,140,100,P.dim,2,'','4 4')+rc(140,75,90,50,'#0f3b5a',P.sky)+tx(185,105,'client app')+dot(230,100,300,100,2,0)+tx(260,150,'calls the API',{z:12,f:P.soft}))],
+["Resource server","OAuth's name for the API that holds protected data, like our Orders API. It checks tokens; it never issues them.","A vault that checks your ticket.",SV(rc(110,50,100,90,P.node,P.mint)+tx(160,90,'Orders API')+lock(160,108)+tok(20,30,.9)+'<g>'+an('transform','translate(0 0);translate(80 50);translate(80 50)',3,'additive="sum"')+'</g>'+dot(60,40,110,90,3,0,P.vio)+fade(ok(250,100,34),1.8,3))],
+["Authorization server","A dedicated service that signs users in and issues tokens: Okta, Microsoft Entra ID, Ping, Keycloak or Spring Authorization Server. It's the only place passwords are checked.","The passport office: it issues passports. Border guards only check them.",SV(rc(30,60,110,80,'#4a3510',P.amb)+tx(85,95,'Auth server')+tx(85,115,'checks passwords',{z:11,f:P.soft})+'<g>'+tok(150,90)+an('transform','translate(0 0);translate(60 0);translate(60 0)',2.5)+an('opacity','0;1;1;0',2.5)+'</g>'+tx(250,150,'issues tokens',{z:12,f:P.amb}))],
+["API gateway","A shared front door for many APIs. It routes requests and usually validates tokens, applies rate limits and logs traffic before anything reaches your service.","Airport security before the gates.",SV(rc(140,40,20,120,P.vio)+tx(150,30,'gateway',{f:P.vio,z:12})+dot(20,80,135,80,2.4,0)+dot(160,80,300,60,2.4,1.2)+dot(160,80,300,120,2.4,1.5)+dot(20,130,135,130,2.4,.8,P.red)+fade(no(120,135),1.6,2.4))]]},
+{why:"These two words sound alike and are mixed up constantly, even in HTTP status codes. Get them straight now and every later chapter becomes easier.",terms:[
+["Identity / principal","The 'who' behind a request: a user like asha, or a service like orders-svc. After authentication, your code holds a principal object describing it.","The name on your ID card.",SV(person(100,100)+rc(150,70,130,60,'#0e2e28',P.mint)+tx(215,95,'principal',{f:P.mint,z:12})+tx(215,115,'sub: user-7',{m:1,z:12}))],
+["Credential","Something that proves identity: a password, a one-time code, a passkey, a certificate, or a token issued after login.","Your ID card, fingerprint or house key.",SV(['password','OTP 482913','passkey','certificate','token'].map((s,i)=>rc(20+(i%3)*100,40+Math.floor(i/3)*70,90,44,'#0e2e28',[P.cor,P.amb,P.mint,P.sky,P.vio][i])+tx(65+(i%3)*100,67+Math.floor(i/3)*70,s,{z:11})).join(''))],
+["Authentication (AuthN)","Checking a credential to establish who the caller is. Logging in is authentication; so is validating a token on each request.","Showing your ID at reception.",SV(person(50,110)+dot(70,100,150,100,2.5,0,P.vio)+rc(150,75,80,50,P.node,P.mint)+tx(190,105,'who?',{z:12})+fade(tx(270,110,'asha ✓',{f:P.green,z:16}),1.6,2.5))],
+["Authorization (AuthZ)","Deciding whether this identity may do this action on this resource: may asha DELETE order 42?","Your badge opens floor 3 but not the server room.",SV(rc(40,50,90,110,P.node,P.mint)+tx(85,110,'floor 3')+ok(85,145)+rc(190,50,90,110,'#4a0f1a',P.red)+tx(235,110,'server room')+lock(235,135,P.red)+dot(10,100,80,100,2.5,0)+dot(10,100,230,100,2.5,1.2,P.red))],
+["401 vs 403","401 Unauthorized really means 'not authenticated': no valid credential. 403 Forbidden means authenticated, but not allowed. The 401 name is a historical misnomer.","401: 'Who are you?' 403: 'I know you. No.'",SV(rc(20,50,130,100,'#3a1218',P.red)+tx(85,95,'401',{z:30,w:800})+tx(85,125,'who are you?',{z:12})+rc(170,50,130,100,'#2a1f48',P.vio)+tx(235,95,'403',{z:30,w:800})+tx(235,125,'known, not allowed',{z:12}))]]},
+{why:"Each generation of API security fixed a weakness of the one before. The history explains why tokens look the way they do, and you'll still meet the older schemes in legacy systems.",terms:[
+["Basic authentication","The client sends username:password, Base64-encoded, in the Authorization header of every request. Base64 is not encryption, so it's only safe over HTTPS, and the password is exposed on every call.","Shouting your PIN at every counter.",SV(rc(20,50,280,40,'#0e2e28',P.cor)+tx(160,75,'Authorization: Basic YXNoYTpzM2NyM3Q=',{m:1,z:12})+fade(tx(160,130,'→ asha:s3cr3t',{m:1,z:16,f:P.red}),1,3)+tx(160,175,'anyone can decode it',{z:12,f:P.soft}))],
+["Session and cookie","After login, the server stores a session and gives the browser a cookie with its ID. The browser sends the cookie automatically; the server looks the session up each time.","A cloakroom ticket: the cloakroom keeps your coat.",SV(rc(20,70,90,60,'#0f3b5a',P.sky)+tx(65,105,'browser')+'<g>'+ci(130,100,10,'#c98a3a')+an('transform','translate(0 0);translate(60 0);translate(0 0)',3)+'</g>'+rc(210,60,90,80,P.node,P.mint)+tx(255,90,'session store',{z:11})+tx(255,112,'8F2A → asha',{m:1,z:11,f:P.amb}))],
+["Stateful vs stateless","Stateful: the server remembers each user (sessions), so all servers need that shared store. Stateless: every request carries everything needed to check it (a signed token), so any server can handle it.","A hotel register at the desk vs a self-contained festival wristband.",SV(tx(80,24,'stateful',{f:P.cor})+nd(50,70,'srv 1')+nd(110,70,'srv 2')+rc(55,130,50,30,'#4a3510',P.amb)+tx(80,150,'store',{z:11})+li(50,90,70,130,P.amb)+li(110,90,90,130,P.amb)+li(160,10,160,190,P.dim,1,'','4 4')+tx(240,24,'stateless',{f:P.mint})+nd(210,90,'srv 1')+nd(275,90,'srv 2')+tok(205,140,1)+ok(300,148,16))],
+["API key","A long random string issued to a client app and sent in a header like X-API-Key. It identifies the app, not a user, rarely expires, and grants whatever the app may do.","A master key handed to a delivery company.",SV(key(60,100,P.amb)+tx(160,70,'X-API-Key: sk_live_51Hc…',{m:1,z:12})+tx(160,130,'no user · no expiry',{z:13,f:P.red}))],
+["Zero trust","Never trust a request because of where it comes from, even inside the corporate network. Authenticate and authorize every call, at every hop.","Checking badges at every door, not just the building entrance.",SV([50,130,210,290].map((x,i)=>rc(x-25,70,50,60,P.node,P.mint)+lock(x,115)).join('')+dot(20,90,290,90,4,0,P.vio)+tx(160,170,'verify at every hop',{z:13,f:P.mint}))]]},
+{why:"Tokens are only trustworthy because of a little cryptography. You don't need the maths, just three ideas: an encrypted channel, a one-way fingerprint, and a signature anyone can check but only one party can make.",terms:[
+["TLS / HTTPS","Encrypts everything between client and server and proves the server's identity with a certificate. Without TLS, a token could be copied off the network and replayed.","A sealed armoured van instead of a postcard.",SV(rc(10,80,50,40,'#0f3b5a',P.sky)+rc(260,80,50,40,P.node,P.mint)+rc(60,88,200,24,'rgba(56,189,248,.15)',P.sky,'',12)+dot(65,100,255,100,2,0,P.amb)+dot(65,100,255,100,2,1,P.amb)+tx(160,70,'encrypted tunnel',{z:12,f:P.sky})+tx(160,150,'eavesdropper sees only noise',{z:12,f:P.soft}))],
+["Hash (SHA-256)","A one-way fingerprint: any input becomes a fixed 32-byte value. Same input, same hash. You can't go backwards, and a one-letter change gives a completely different result.","A fingerprint identifies a person but can't rebuild them.",SV(rc(10,40,110,30,'#0e2e28',P.vio)+tx(65,60,'scope:read',{m:1,z:12})+rc(10,120,110,30,'#0e2e28',P.red)+tx(65,140,'scope:reaD',{m:1,z:12})+'<polygon points="140,50 180,95 140,140" fill="#2b4a43"/>'+tx(160,100,'#',{z:16})+tx(250,60,'3f9a…9c21',{m:1,f:P.amb})+tx(250,140,'b71e…0f3a',{m:1,f:P.red})+dot(120,55,200,60,2.4,0,P.amb)+dot(120,135,200,140,2.4,.6,P.red))],
+["Symmetric key (HS256)","One shared secret both signs and verifies. It's fast, but every service that can verify tokens could also forge them, so the secret must never spread.","One key that both locks and unlocks.",SV(key(40,100,P.amb)+tx(60,140,'sign',{z:12})+key(220,100,P.amb)+tx(240,140,'verify',{z:12})+tx(160,60,'the same secret',{f:P.amb})+tx(160,180,'verifier could also forge',{z:12,f:P.red}))],
+["Public/private key pair (RS256, ES256)","The private key signs and stays on the authorization server. The public key can only verify, so it can be shared freely with every API.","A royal wax seal: only the king has the seal; everyone knows what its imprint looks like.",SV(key(40,90,P.amb)+tx(60,130,'private: signs',{z:12,f:P.amb})+tx(60,150,'stays home',{z:11,f:P.soft})+[0,1,2].map(i=>key(200,55+i*45,P.sky)).join('')+tx(270,190,'public: verifies',{z:12,f:P.sky}))],
+["Digital signature","The hash of the token's contents, transformed with the private key. A verifier recomputes the hash and checks it with the public key. Any change to the content breaks the match.","A tamper-evident seal on a parcel.",SV(rc(20,70,80,40,'#2a1f48',P.vio)+tx(60,95,'content')+dot(100,90,150,90,2.4,0,P.amb)+tx(165,95,'#',{z:18})+dot(180,90,230,90,2.4,.6,P.amb)+key(190,60,P.amb)+rc(235,70,70,40,'#0f3b5a',P.sky)+tx(270,95,'signature',{z:11}))]]},
+{why:"JWT is the token format you'll meet most. It's just text, so once you can read one, debugging authentication problems gets far easier.",terms:[
+["Token","A string presented instead of a password. A bearer token works for whoever holds it, like cash, which is why it must stay short-lived and travel only over TLS.","A cinema ticket: whoever holds it gets in.",SV(tok(110,80,1.3)+person(60,150)+person(260,150,P.red)+tx(160,180,'works for whoever holds it',{z:12,f:P.soft}))],
+["JWT structure","Three Base64URL parts joined by dots: header.payload.signature. Typically 800 to 1,500 characters.","An envelope: address label, letter, seal.",SV(rc(20,80,70,40,P.cor)+tx(55,105,'header',{f:'#10201b'})+tx(98,105,'.',{z:22})+rc(105,80,110,40,P.vio)+tx(160,105,'payload',{f:'#10201b'})+tx(222,105,'.',{z:22})+rc(230,80,70,40,P.sky)+tx(265,105,'signature',{z:11,f:'#10201b'})+tx(160,160,'eyJhbGci…eyJpc3Mi…kD6Z0f3Q…',{m:1,z:11,f:P.soft}))],
+["Base64URL","A way to write any bytes using letters, digits, - and _, so they're safe in URLs and headers. It's an encoding, not encryption: anyone can decode it.","Writing in Morse code: different look, not secret.",SV(tx(160,60,'{"sub":"user-7"}',{m:1,z:14})+'<polygon points="150,80 170,80 160,100" fill="'+P.soft+'"/>'+tx(160,125,'eyJzdWIiOiJ1c2VyLTcifQ',{m:1,z:14,f:P.vio})+fade(tx(160,170,'decodes back instantly',{z:12,f:P.amb}),1,3))],
+["Claim","One fact in the payload as a name/value pair, such as \"sub\": \"user-7\". Registered claims have short standard names: iss, sub, aud, exp, nbf, iat, jti.","The fields on a passport page.",SV([['iss','who issued it'],['sub','who it is about'],['aud','who it is for'],['exp','expiry time'],['jti','unique ID']].map((r,i)=>tx(60,40+i*30,r[0],{m:1,f:P.vio,an:'start'})+tx(120,40+i*30,r[1],{z:12,an:'start'})).join(''))],
+["Scope","A claim listing what the token permits, like orders:read orders:write. The user or an admin agreed to these; the API enforces them.","Which rides your theme-park wristband covers.",SV(rc(40,70,240,40,'#2a1f48',P.vio)+tx(160,95,'"scope": "orders:read orders:write"',{m:1,z:11})+ok(100,150)+tx(140,150,'GET',{z:12})+no(200,150)+tx(240,150,'admin',{z:12}))],
+["Access token vs ID token","The access token is for APIs: it says what the caller may do. The ID token (OpenID Connect) is for the client app: it says who logged in. Never send an ID token to an API as an access token.","A boarding pass vs your name badge.",SV(tok(30,70,1.2)+tx(80,110,'access token → API',{z:12,f:P.mint})+tok(190,70,1.2)+tx(240,110,'ID token → app',{z:12,f:P.amb}))]]},
+{why:"The authorization server must be able to rotate its signing keys, and thousands of API instances must keep up without anyone redeploying them. JWKS and the kid header are how that works, and they're why APIs never need to call the auth server per request.",terms:[
+["JWKS","JSON Web Key Set: a public URL (often /.well-known/jwks.json) where the auth server publishes its current public keys as JSON. Anyone may read it; it contains no secrets.","A public noticeboard showing today's official seals.",SV(rc(80,30,160,120,'#10302a',P.soft)+tx(160,52,'jwks.json',{f:P.soft})+key(110,85,P.amb)+tx(190,90,'kid 2026-08',{m:1,z:11})+key(110,120,P.sky)+tx(190,125,'kid 2026-11',{m:1,z:11})+tx(160,180,'public keys only',{z:12,f:P.soft}))],
+["kid (key ID)","A label in each token's header naming which key signed it. The API looks up the public key with the same kid in its JWKS cache.","The seal number printed next to the seal.",SV(rc(20,40,170,30,P.cor)+tx(105,60,'"kid": "2026-11"',{m:1,z:12,f:'#10201b'})+key(230,100,P.amb)+tx(270,105,'08',{z:11})+key(230,140,P.sky)+tx(270,145,'11',{z:11})+li(190,55,225,140,P.sky,2,an('opacity','.2;1;.2',1.4)))],
+["JWKS caching","APIs fetch the JWKS at startup and cache it. Validation then needs no network call. When a token arrives with an unknown kid, the library refetches once (with rate limiting) and retries.","Keeping a copy of the noticeboard in your pocket.",SV(rc(20,70,80,60,'#10302a',P.soft)+tx(60,105,'JWKS',{z:12})+rc(200,60,100,80,P.node,P.mint)+tx(250,90,'API',{z:12})+rc(215,105,70,26,'#0f3b5a',P.sky)+tx(250,123,'cache',{z:11})+dot(100,100,210,118,3,0,P.sky)+tx(160,175,'once, then reused',{z:12,f:P.soft}))],
+["Key rotation","Replacing signing keys regularly: publish the new public key first, start signing with it later, and remove the old key only after every token it signed has expired.","Handing out new keys before changing the lock.",SV(['publish new','sign with new','retire old'].map((s,i)=>rc(15+i*100,70,90,50,'#0e2e28',[P.amb,P.sky,P.soft][i])+tx(60+i*100,100,s,{z:11})).join('')+dot(60,140,260,140,4,0,P.mint)+tx(160,175,'zero downtime',{z:12,f:P.mint}))],
+["Key compromise","If a private key leaks, anyone can mint valid-looking tokens. The fix is to remove that key from the JWKS immediately, which instantly invalidates every token it signed, then issue new ones.","Changing all the locks after a master key is stolen.",SV(key(60,90,P.red)+tx(80,130,'leaked',{z:12,f:P.red})+tok(160,60)+tok(160,100)+tok(160,140)+fade(no(270,110,34),1.2,3))]]},
+{why:"Validating a token correctly is the API developer's main security job. Libraries do the heavy lifting, but you decide what gets checked, and one skipped check can open the door.",terms:[
+["Bearer token header","The access token arrives in the header Authorization: Bearer <token>. Spring's BearerTokenAuthenticationFilter extracts it and hands it to a JwtDecoder.","The ticket handed to the usher.",SV(rc(20,80,280,40,'#0e2e28',P.mint)+tx(160,105,'Authorization: Bearer eyJhbGciOi…',{m:1,z:12})+tx(160,160,'one header, every request',{z:12,f:P.soft}))],
+["Local validation","Each request: split the token, verify the signature with the cached public key, then check the claims. It takes microseconds and makes no call to the auth server.","A border guard checking a passport's hologram and dates.",SV(['parse','key','sig','time','iss/aud','scope'].map((s,i)=>rc(10+i*51,80,46,40,'#0e2e28',P.mint)+tx(33+i*51,105,s,{z:10})+fade(ok(33+i*51,145,16),i*.4+.3,3.5)).join(''))],
+["exp, nbf, iat and clock skew","exp: expiry; nbf: not valid before; iat: issued at. All are Unix timestamps in seconds. Allow a small skew (Spring's default is 60 seconds) for clocks that drift.","Valid-from and valid-to dates on a travel pass.",SV(li(20,100,300,100,P.dim,3)+rc(90,90,140,20,'rgba(62,230,173,.25)',P.mint)+tx(90,80,'nbf',{m:1,f:P.mint})+tx(230,80,'exp',{m:1,f:P.red})+ci(20,100,7,P.amb,an('cx','20;300',5))+tx(160,140,'valid window (± skew)',{z:12,f:P.soft}))],
+["iss and aud","iss must exactly match your trusted auth server. aud must name this API. Checking aud stops a token issued for one API from being replayed against another.","A ticket for the Chennai–Mumbai train isn't valid on the Delhi train.",SV(tok(30,60)+tx(70,95,'aud: reports-api',{m:1,z:11})+rc(200,60,100,60,P.node,P.mint)+tx(250,95,'orders-api',{z:12})+dot(110,67,195,85,2.5,0,P.red)+fade(no(250,150),1.4,2.5))],
+["Algorithm pinning","The header's alg is chosen by whoever made the token, including an attacker. Configure the algorithms you accept (for example only RS256) instead of trusting the header.","Don't let a visitor tell you how to check their ID.",SV(rc(20,50,130,30,'#3a1218',P.red)+tx(85,70,'"alg":"none"',{m:1,z:12})+rc(20,110,130,30,'#3a1218',P.red)+tx(85,130,'"alg":"HS256"',{m:1,z:12})+rc(180,80,120,40,P.node,P.mint)+tx(240,105,'allow: RS256',{m:1,z:12})+no(165,70)+no(165,130))]]},
+{why:"OAuth 2.0 answers one question: how does an app get a token to act for a user without ever seeing the user's password? For web, mobile and single-page apps, the answer is the authorization code flow with PKCE.",terms:[
+["OAuth 2.0","A framework for delegated access: the user lets an app act on their behalf, for specific scopes, through a token issued by an authorization server.","A valet key: it drives the car but can't open the boot.",SV(person(50,100)+key(110,90,P.amb)+rc(190,70,100,60,'#0f3b5a',P.sky)+tx(240,105,'app')+dot(140,90,190,95,2.4,0,P.amb)+tx(160,170,'limited, revocable access',{z:12,f:P.soft}))],
+["Grant type","The method used to get a token: authorization_code (users), client_credentials (services), refresh_token (renewal), token-exchange. The old implicit and password grants are deprecated.","Different counters at the passport office for different applicants.",SV(['authorization_code','client_credentials','refresh_token','token-exchange'].map((s,i)=>rc(40,25+i*38,240,30,'#0e2e28',[P.mint,P.sky,P.amb,P.vio][i])+tx(160,45+i*38,s,{m:1,z:12})).join(''))],
+["Redirect URI","The exact URL on the app where the auth server sends the user back with the code. It must be pre-registered and matched exactly, or attackers could steal codes.","A registered return address.",SV(rc(20,80,110,40,'#4a3510',P.amb)+tx(75,105,'auth server',{z:12})+dot(130,100,200,100,2.4,0,P.amb)+rc(200,80,110,40,'#0f3b5a',P.sky)+tx(255,98,'app.bank.example',{z:10})+tx(255,112,'/cb',{z:10})+tx(160,160,'must match exactly',{z:12,f:P.red}))],
+["Authorization code","A short-lived (seconds to a minute), single-use code returned in the redirect. It isn't a token; the app must exchange it at the /token endpoint.","A claim ticket you swap for your parcel.",SV(rc(40,80,90,40,P.amb)+tx(85,105,'code',{f:'#10201b'})+dot(130,100,200,100,2.4,0,P.amb)+tok(200,93,1.2)+tx(160,160,'one use · ~60 s',{z:12,f:P.soft}))],
+["PKCE","Proof Key for Code Exchange: the app invents a random code_verifier, sends its SHA-256 hash (code_challenge) at the start, and reveals the verifier only when exchanging the code. A thief with just the code can't finish.","Tear a banknote in half; only the matching half collects the prize.",SV(rc(30,60,100,36,P.amb)+tx(80,83,'verifier',{f:'#10201b'})+tx(160,83,'→ SHA-256 →',{z:12})+rc(200,60,100,36,'#2b4a43',P.soft)+tx(250,83,'challenge',{z:12})+tx(160,140,'challenge sent first, verifier last',{z:12,f:P.soft})+fade(tx(160,175,'match ✓',{f:P.green,z:15}),1.5,3))],
+["OpenID Connect (OIDC)","A layer on OAuth 2.0 that adds login: the openid scope, an ID token describing the user, a /userinfo endpoint and discovery at /.well-known/openid-configuration.","OAuth hands over a key; OIDC adds a name badge.",SV(rc(40,110,240,40,'#0e2e28',P.mint)+tx(160,135,'OAuth 2.0: access token')+rc(70,60,180,40,'#4a3510',P.amb)+tx(160,85,'OIDC: ID token + login'))]]},
+{why:"JWT, OAuth and OpenID Connect are named together so often that people treat them as one thing. They're three layers, and knowing which is which explains a lot of confusing design choices.",terms:[
+["Format vs protocol","A format describes what a thing looks like (JWT: header.payload.signature). A protocol describes the conversation: who sends what, to which endpoint, in which order (OAuth's flows).","An envelope vs the postal system.",SV(rc(30,60,110,80,'#2a1f48',P.vio)+tx(85,95,'JWT')+tx(85,115,'format',{z:12,f:P.soft})+rc(180,60,110,80,P.node,P.mint)+tx(235,95,'OAuth')+tx(235,115,'protocol',{z:12,f:P.soft}))],
+["Access token formats","OAuth leaves the access token's format open. It may be a JWT (RFC 9068 profile) that APIs validate locally, or an opaque random string that APIs check through introspection.","A self-describing wristband vs a cloakroom number.",SV(tok(40,70,1.4)+tx(95,110,'JWT: validate locally',{z:12,f:P.mint})+rc(200,70,90,20,'#5a6a66')+tx(245,110,'opaque: ask /introspect',{z:12,f:P.amb}))],
+["ID token","The OpenID Connect token that tells the client who logged in: sub, name, email, when and how they authenticated. It's always a JWT, its aud is the client app, and it's never used to call APIs.","Your name badge at a conference.",SV(rc(80,50,160,100,'#4a3510',P.amb)+tx(160,80,'ID token')+tx(160,105,'sub · name · auth_time',{m:1,z:11})+tx(160,128,'aud = the app',{z:12,f:P.amb}))],
+["JWT outside OAuth","JWTs are used anywhere signed claims help: client assertions (private_key_jwt), DPoP proofs, signed webhooks, verifiable credentials.","The same envelope used by many different senders.",SV(['client assertion','DPoP proof','signed webhook'].map((s,i)=>tok(40,40+i*45,1)+tx(200,52+i*45,s,{z:12,an:'start'})).join(''))]]},
+{why:"Batch jobs, Kafka consumers and microservices call APIs with no human present. They still need an identity, and tokens that grant only what they need.",terms:[
+["Client credentials grant","A service authenticates as itself at /token and receives an access token for its own identity. No user, no browser, no refresh token.","A company vehicle pass rather than a personal one.",SV(rc(20,80,100,40,P.node,P.mint)+tx(70,105,'orders-svc',{z:12})+dot(120,100,200,100,2.4,0,P.sky)+rc(200,80,100,40,'#4a3510',P.amb)+tx(250,105,'/token',{z:12})+'<g>'+tok(200,140)+an('transform','translate(0 0);translate(-150 0);translate(-150 0)',2.4,'begin="1.2s"')+'</g>')],
+["Client authentication","How a client proves itself to the auth server: a client secret (a shared password), private_key_jwt (it signs an assertion with its own key), or mTLS (a client certificate). Key-based methods leave no shared secret to leak.","Password vs signature vs ID card.",SV(['client_secret','private_key_jwt','mTLS cert'].map((s,i)=>rc(15+i*100,70,92,50,'#0e2e28',[P.red,P.mint,P.mint][i])+tx(61+i*100,100,s,{z:11})).join('')+tx(160,160,'weaker → stronger',{z:12,f:P.soft}))],
+["Machine identity","The service account behind a client, such as orders-svc. Its tokens carry sub = orders-svc, with scopes covering only the APIs it really calls.","A staff badge for a robot.",SV(rc(110,50,100,80,P.node,P.mint)+tx(160,85,'orders-svc')+tx(160,110,'scope: payments:charge',{m:1,z:10})+tx(160,170,'least privilege',{z:12,f:P.soft}))],
+["Token caching","Fetching a token costs a network round trip. Reuse it until shortly before exp, then fetch a new one. Spring's OAuth2AuthorizedClientManager does this for you.","Keep your day pass; don't buy a new one at every ride.",SV(tok(30,90,1.2)+[0,1,2,3].map(i=>dot(130,97,290,60+i*25,3,i*.6,P.vio)).join('')+tx(160,175,'one token, many calls',{z:12,f:P.soft}))]]},
+{why:"Security and convenience pull in opposite directions: long-lived tokens are convenient but dangerous if stolen. The token lifecycle is how OAuth balances the two, and it's also why revoking a JWT is genuinely hard.",terms:[
+["Token lifetime","How long a token stays valid. Access tokens: minutes. Refresh tokens: hours to days, ideally bound to the client that received them.","A day ticket vs an annual pass.",SV(ci(90,100,40,'none',an('stroke-dashoffset','0;251',6),P.amb)+tx(90,105,'10 min',{z:12})+ci(230,100,40,'none','',P.mint)+tx(230,105,'8 h',{z:12}))],
+["Refresh token","A long-lived credential sent only to the auth server's /token endpoint to get new access tokens without another login. It is never sent to APIs.","The receipt you show to get your ticket reprinted.",SV(rc(30,90,60,14,P.amb)+dot(90,97,200,97,2.4,0,P.amb)+rc(200,70,100,50,'#4a3510',P.amb)+tx(250,100,'/token',{z:12})+'<g>'+tok(200,140)+an('transform','translate(0 0);translate(-160 0);translate(-160 0)',2.4,'begin="1.2s"')+'</g>')],
+["Refresh token rotation","Each refresh returns a new refresh token and invalidates the old one. If an old one is ever used again, the server assumes theft and revokes the whole family.","A one-time PIN that changes every time you use it.",SV(rc(30,60,60,14,P.amb)+no(60,100)+rc(130,60,60,14,P.amb)+no(160,100)+rc(230,60,60,14,P.green)+ok(260,100)+tx(160,160,'only the newest works',{z:12,f:P.soft}))],
+["Why JWT revocation is hard","A JWT is checked locally by every API that receives it, without asking the issuer. Revoking it at the auth server doesn't reach those copies, so it keeps working until exp.","Cancelling a paper ticket that's already in other people's hands.",SV(rc(20,80,80,40,'#4a3510',P.amb)+tx(60,105,'revoked',{z:12,f:P.red})+[0,1,2].map(i=>tok(170,50+i*40)+tx(270,61+i*40,'still ✓',{z:12,f:P.green})).join(''))],
+["Deny-list (jti)","A list of revoked token IDs (jti) pushed to every API and kept only until those tokens expire. It restores fast revocation for JWTs, at the cost of a lookup per request.","A list of stolen card numbers given to every shop.",SV(rc(20,60,110,80,'#3a1218',P.red)+tx(75,85,'deny-list',{z:12})+tx(75,110,'jti 9f1c…',{m:1,z:11})+[0,1,2].map(i=>dot(130,100,260,50+i*50,2.4,i*.3,P.red)).join('')+[0,1,2].map(i=>nd(280,50+i*50,'API','',null,50)).join(''))],
+["Opaque token and introspection","An opaque token is a random reference string with no readable content. The API asks the auth server's /introspect endpoint what it means, so revocation is instant, at the cost of a call (usually cached briefly).","A cloakroom ticket number vs a self-describing wristband.",SV(rc(20,90,90,20,'#5a6a66')+tx(65,80,'2YotnFZ…',{m:1,z:11})+dot(110,100,200,100,2,0,P.sky)+dot(200,110,110,110,2,1,P.green)+rc(200,75,100,50,'#4a3510',P.amb)+tx(250,105,'/introspect',{z:12}))]]},
+{why:"Authentication tells you who is calling. Most real breaches happen in the next step: deciding what that caller may touch. These are the main models you'll combine.",terms:[
+["Least privilege","Give each user, app and service only the permissions it needs, for only as long as it needs them.","The intern doesn't get the vault key.",SV([0,1,2,3,4].map(i=>rc(30+i*55,70,45,60,i<2?P.node:'#1a2422',i<2?P.mint:P.dim)+(i<2?ok(52+i*55,108,16):lock(52+i*55,105,P.dim))).join('')+tx(160,170,'only what is needed',{z:12,f:P.soft}))],
+["RBAC","Role-Based Access Control: permissions attach to roles (TRADER, SUPPORT, ADMIN), and users get roles. Simple and auditable, but coarse.","Job titles decide which doors open.",SV(person(50,100)+tx(50,140,'asha',{z:11})+rc(110,80,90,40,'#2a1f48',P.vio)+tx(155,105,'TRADER',{z:12})+[0,1].map(i=>rc(230,55+i*55,80,40,P.node,P.mint)+tx(270,80+i*55,['orders:*','prices:read'][i],{m:1,z:10})).join('')+li(75,100,110,100,P.vio)+li(200,100,230,75,P.vio)+li(200,100,230,130,P.vio))],
+["ABAC","Attribute-Based Access Control: decisions use attributes of the user, the resource and the context, such as owner, branch, amount, time of day or device.","'Managers may approve up to ₹10 lakh, for their own branch, on weekdays.'",SV(['user.branch = Chennai','order.amount ≤ 10L','time = weekday'].map((s,i)=>rc(30,40+i*45,170,34,'#0e2e28',P.amb)+tx(115,62+i*45,s,{m:1,z:11})).join('')+fade(ok(260,110,40),1.5,3))],
+["BOLA / IDOR","Broken Object Level Authorization: the API checks the token but not whether this caller owns object 880. It's #1 on the OWASP API Security Top 10.","A hotel key card that opens other rooms because nobody checks the room number.",SV(person(40,100)+tx(40,140,'user 7',{z:11})+rc(150,50,70,50,P.node,P.mint)+tx(185,80,'acct 7',{z:12})+rc(150,120,70,50,'#3a1218',P.red)+tx(185,150,'acct 880',{z:12})+dot(60,95,145,75,2.4,0,P.green)+dot(60,105,145,145,2.4,1.2,P.red)+fade(tx(270,150,'must be 403',{f:P.red,z:12}),1.8,2.4))],
+["Policy engine","A separate component that evaluates rules written as code, such as Open Policy Agent (Rego) or Cedar. Services ask it: may this principal do this action on this resource?","A referee with one rulebook that every team consults.",SV(rc(110,30,100,50,'#4a3510',P.amb)+tx(160,60,'OPA / Cedar',{z:12})+[60,160,260].map((x,i)=>nd(x,150,['orders','payments','risk'][i],'',null,76)+dot(x,130,160,82,2.4,i*.4,P.amb)).join(''))]]},
+{why:"With dozens of services, a single missed check is enough. These patterns decide where tokens are validated and how identity travels from service to service.",terms:[
+["Edge vs internal validation","At the edge, the gateway validates tokens from the internet. Internally, each service validates again before acting. Doing both is defence in depth.","Building security at the entrance, plus a lock on every office.",SV(rc(40,40,20,120,P.vio)+[0,1,2].map(i=>rc(130+i*60,80,50,40,P.node,P.mint)+lock(155+i*60,135)).join('')+dot(10,100,300,100,4,0,P.sky))],
+["Token relay","A service forwards the caller's own token to the next service. Simple, but every service must accept the same audience, and the token travels further.","Passing your ticket down the queue.",SV([0,1,2].map(i=>nd(60+i*100,100,['A','B','C'][i])).join('')+'<g>'+tok(40,60,.8)+an('transform','translate(0 0);translate(200 0);translate(200 0)',3)+'</g>')],
+["Token exchange (RFC 8693)","A service swaps the incoming token at the auth server for a new one with a narrower audience and scopes for the next hop, keeping the user's identity (and recording itself in an act claim).","Changing currency at the border: same value, local notes.",SV(nd(60,130,'orders')+nd(260,130,'payments')+rc(120,30,80,40,'#4a3510',P.amb)+tx(160,55,'/token',{z:12})+dot(60,110,140,70,2.4,0,P.vio)+dot(180,70,260,110,2.4,1.2,P.sky)+tx(160,180,'aud: payments-api only',{z:12,f:P.sky}))],
+["mTLS","Mutual TLS: both sides present certificates, so the server knows which workload is calling, not just the client knowing the server.","Both people show ID, not just the shopkeeper.",SV(nd(60,100,'orders')+nd(260,100,'payments')+rc(100,85,120,30,'rgba(62,230,173,.12)',P.mint,'',14)+dot(100,95,220,95,2,0,P.amb)+dot(220,105,100,105,2,1,P.amb)+tx(160,150,'both certificates checked',{z:12,f:P.soft}))],
+["Service mesh and SPIFFE","A mesh such as Istio or Linkerd runs a sidecar proxy beside each service that handles mTLS automatically. SPIFFE gives each workload a standard identity like spiffe://bank/ns/prod/sa/orders.","A bodyguard per service who checks every handshake.",SV(nd(70,90,'orders')+rc(110,75,24,30,P.sky)+nd(250,90,'payments')+rc(186,75,24,30,P.sky)+li(134,90,186,90,P.mint,3,an('opacity','.3;1;.3',1.2))+tx(160,160,'spiffe://bank/ns/prod/sa/orders',{m:1,z:10,f:P.mint}))]]},
+{why:"Kafka has no HTTP requests and no Authorization header, but the same three ideas apply: encrypt the connection, authenticate the client, authorize each operation. The big difference is timing: once per connection, not per message.",terms:[
+["Listener and security.protocol","Each broker port has a protocol: PLAINTEXT, SSL (TLS), SASL_PLAINTEXT or SASL_SSL. Production uses SSL or SASL_SSL.","Which entrance you use, and whether it's armoured.",SV(['PLAINTEXT','SSL','SASL_PLAINTEXT','SASL_SSL'].map((s,i)=>rc(20+(i%2)*150,40+Math.floor(i/2)*70,140,44,'#0e2e28',i%2?P.mint:P.red)+tx(90+(i%2)*150,67+Math.floor(i/2)*70,s,{m:1,z:11})).join('')+tx(160,185,'use the right-hand column',{z:12,f:P.soft}))],
+["SASL","Simple Authentication and Security Layer: a framework for pluggable login methods. Kafka supports PLAIN, SCRAM-SHA-256/512, GSSAPI (Kerberos) and OAUTHBEARER.","A socket that accepts several plug types.",SV(rc(120,60,80,80,'#1c2f4f',P.sky)+tx(160,105,'broker',{z:12})+['PLAIN','SCRAM','GSSAPI','OAUTHBEARER'].map((s,i)=>tx(i<2?50:270,75+(i%2)*50,s,{m:1,z:10})+li(i<2?90:230,70+(i%2)*50,i<2?120:200,90+(i%2)*20,P.dim)).join(''))],
+["OAUTHBEARER","The client gets an OAuth access token, usually through client credentials, and sends it in the SASL handshake. The broker validates it like an API would, using JWKS.","Showing the same company badge at the Kafka door.",SV(nd(50,120,'producer')+rc(130,30,80,40,'#4a3510',P.amb)+tx(170,55,'/token',{z:12})+nd(270,120,'broker')+dot(50,100,150,70,2.4,0,P.sky)+'<g>'+tok(60,140,.8)+an('transform','translate(0 0);translate(160 0);translate(160 0)',3,'begin="1s"')+'</g>')],
+["Principal and ACL","After authentication the connection has a principal such as User:orders-svc. ACLs say which principal may do which operation (Read, Write, Describe, Create…) on which resource (Topic, Group, Cluster).","A guest list per room, with allowed actions.",SV(rc(20,40,280,30,'#0e2e28',P.soft)+tx(160,60,'principal · operation · resource',{z:12,f:P.soft})+rc(20,80,280,30,'#0e2e28',P.mint)+tx(160,100,'User:orders-svc · WRITE · orders',{m:1,z:11})+rc(20,120,280,30,'#0e2e28',P.mint)+tx(160,140,'User:risk-app · READ · orders',{m:1,z:11}))],
+["Re-authentication","connections.max.reauth.ms makes clients re-authenticate on long-lived connections, so expired or revoked credentials stop working without a reconnect.","Re-checking wristbands every hour at a festival.",SV(li(20,100,300,100,P.dim,3)+[60,160,260].map(x=>ci(x,100,10,P.amb,an('r','8;14;8',1.5))).join('')+tx(160,150,'fresh token every interval',{z:12,f:P.soft}))],
+["Confluent RBAC","Confluent Platform and Confluent Cloud add role bindings (for example DeveloperRead, DeveloperWrite, ResourceOwner) across Kafka, Schema Registry and Connect, managed centrally rather than as raw ACLs.","Job titles instead of individual guest lists.",SV(['DeveloperRead','DeveloperWrite','ResourceOwner'].map((s,i)=>rc(30,40+i*45,140,34,'#2a1f48',P.vio)+tx(100,62+i*45,s,{z:11})).join('')+tx(240,90,'topics',{z:12})+tx(240,115,'schemas',{z:12})+tx(240,140,'connectors',{z:12}))]]},
+{why:"Most API breaches don't break the cryptography; they exploit a skipped check or a leaked token. These are the mistakes to look for in every code review.",terms:[
+["alg: none and algorithm confusion","A token with alg none has no signature at all. In algorithm confusion, an attacker switches RS256 to HS256 and signs with your public key as the HMAC secret. Libraries that trust the header accept both.","A forged ID with a note saying 'no need to check the hologram'.",SV(rc(20,60,280,34,'#3a1218',P.red)+tx(160,82,'{"alg":"none"}.{"sub":"admin"}.',{m:1,z:11})+rc(20,110,280,34,'#3a1218',P.red)+tx(160,132,'HS256 + your public key as secret',{z:12})+tx(160,180,'fix: allow-list algorithms',{z:12,f:P.green}))],
+["XSS and token storage","Cross-site scripting runs an attacker's script inside your web page, where it can read anything in localStorage. Keep tokens out of JavaScript's reach: a backend-for-frontend holds them and the browser gets an HttpOnly cookie.","Leaving your house key under the doormat.",SV(rc(30,60,120,80,'#0f3b5a',P.sky)+tx(90,90,'localStorage',{z:12})+tok(55,105,.8)+dot(150,100,260,100,2.4,0,P.red)+tx(275,105,'attacker',{z:12,f:P.red}))],
+["CSRF","If you use cookies, a malicious site can make the browser send them with a forged request. SameSite cookies and CSRF tokens prevent it. Bearer headers aren't sent automatically, so they aren't affected.","Tricking you into signing a form you can't see.",SV(rc(20,60,100,50,'#3a1218',P.red)+tx(70,90,'evil.site',{z:12})+dot(120,85,200,85,2.4,0,P.red)+rc(200,60,100,50,P.node,P.mint)+tx(250,90,'bank',{z:12})+tx(160,150,'SameSite=Strict blocks it',{z:12,f:P.green}))],
+["OWASP API Security Top 10","A list of the most common API risks, including broken object-level authorization, broken authentication, unrestricted resource consumption (no rate limits) and broken function-level authorization.","A checklist of the ways APIs usually get broken into.",SV(['1 · Object-level authZ','2 · Authentication','4 · Resource consumption','5 · Function-level authZ'].map((s,i)=>rc(40,30+i*38,240,30,'#0e2e28',P.red)+tx(160,50+i*38,s,{z:12})).join(''))],
+["Secrets management","Client secrets, private keys and passwords belong in a vault (HashiCorp Vault, AWS Secrets Manager, CyberArk), injected at runtime and rotated, never in code or config repositories.","A safe, not a sticky note.",SV(rc(110,50,100,90,'#4a3510',P.amb)+lock(160,105,P.amb)+tx(160,165,'injected at runtime',{z:12,f:P.soft})+no(50,100)+tx(50,130,'in git',{z:11,f:P.red}))]]},
+{why:"Security standards keep moving toward shorter-lived, harder-to-steal credentials and fewer passwords. Here's what to watch, and what you can start adopting now.",terms:[
+["OAuth 2.1","An IETF draft that folds a decade of OAuth best practice into one spec: PKCE for every client, no implicit or password grants, exact redirect URI matching, no tokens in query strings.","The OAuth rulebook with the known loopholes removed.",SV(['PKCE always ✓','implicit grant ✗','password grant ✗','exact redirects ✓'].map((s,i)=>tx(160,50+i*35,s,{z:14,f:s.includes('✗')?P.red:P.green})).join(''))],
+["Sender-constrained tokens (DPoP)","DPoP (RFC 9449) binds a token to a key the client holds. Every request carries a fresh proof signed with that key, so a stolen token alone is useless. mTLS-bound tokens do the same with certificates.","A ticket that only works together with your fingerprint.",SV(tok(40,70,1.2)+tx(150,82,'+',{z:22})+key(180,78,P.sky)+tx(270,84,'= ✓',{z:18,f:P.green})+tok(40,140,1.2)+tx(200,152,'alone = ✗',{z:16,f:P.red}))],
+["Passkeys","Passwordless sign-in built on WebAuthn/FIDO2. The private key stays on your device; the site stores only the public key, and the browser checks the site's domain, so phishing sites can't use it.","A key that refuses to open the wrong door.",SV(rc(40,60,80,110,'#0e2e28',P.mint,'',12)+ci(80,100,16,'none',null,P.mint)+tx(80,150,'device',{z:11})+dot(120,110,240,110,2.4,0,P.amb)+rc(240,90,60,40,P.node,P.mint)+tx(270,115,'site',{z:12}))],
+["Workload identity federation","Platforms such as Kubernetes, AWS, Azure and GCP give workloads short-lived signed identity tokens that can be exchanged for access, so services hold no static secrets.","A badge printed fresh every morning instead of a permanent key.",SV(rc(30,70,90,60,'#1c2f4f',P.sky)+tx(75,105,'pod',{z:12})+tok(140,92,.9)+tx(180,130,'15 min',{z:11,f:P.amb})+tx(270,105,'no secrets',{z:13,f:P.green}))],
+["AI agents and MCP","AI agents call APIs through the Model Context Protocol. MCP servers act as OAuth 2.1 resource servers: agents run the OAuth flow, get scoped tokens with the server as audience, and never hold user passwords.","A delegated assistant with a limited, revocable pass.",SV(rc(20,70,80,60,'#2a1f48',P.vio)+tx(60,105,'AI agent',{z:12})+dot(100,95,200,95,2.4,0,P.amb)+rc(200,70,100,60,P.node,P.mint)+tx(250,100,'MCP server',{z:12})+tx(250,118,'(resource server)',{z:10,f:P.soft})+tx(160,170,'aud = this MCP server',{m:1,z:11,f:P.amb}))],
+["Post-quantum cryptography","Large quantum computers could one day break RSA and elliptic-curve algorithms. NIST has standardised replacements (ML-KEM, ML-DSA), and TLS libraries are already adopting hybrid key exchange.","Changing the locks before the new lock-pick is invented.",SV(rc(40,70,100,60,'#3a1218',P.red)+tx(90,105,'RSA / ECC',{z:12})+tx(160,105,'→',{z:22})+rc(180,70,110,60,P.node,P.mint)+tx(235,100,'ML-KEM',{z:12})+tx(235,118,'ML-DSA',{z:12}))]]}];
+let T=0;
+const $=id=>document.getElementById(id);
+const capEl=$('cap'),scrub=$('scrub'),timeEl=$('time'),playBtn=$('play'),chip=$('chip'),logEl=$('log'),chapEl=$('chap'),cfgEl=$('cfg'),wireEl=$('wire'),tokEl=$('tok'),chkEl=$('chk'),quiz=$('quiz'),qq=$('qq'),qa=$('qa'),qzBtn=$('qz');
+chapEl.innerHTML=CHAP.map(c=>'<button type="button">'+c[1]+'</button>').join('');
+chapEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b){const i=[...chapEl.children].indexOf(b);closePrimer(false);closeQuiz(false);T=CHAP[i][0]+.01;CHAP.forEach((c,j)=>{if(j<i)pShown.add(j);else pShown.delete(j)});QUIZ.forEach(q=>{if(q[0]<T)asked.add(q[0]);else asked.delete(q[0])});openPrimer(i,playing||pResume)}});
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const lastOf=(arr,t)=>{let r=0;arr.forEach((c,n)=>{if(t>=c[0])r=n});return r};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let capIdx=-1,logN=-1,ck=-1,wk=-1,tk=-1,chIdx=-1,chkKey='';
+const V5=CHECKS[0][1]-6,V6=CHECKS[5][1]+8;
+function ui(t){
+ const ci=lastOf(CAPS,t);if(ci!==capIdx){capIdx=ci;capEl.textContent=CAPS[ci][1];capEl.classList.remove('fresh');void capEl.offsetWidth;capEl.classList.add('fresh')}
+ const ch=lastOf(CHAP,t);if(ch!==chIdx){chIdx=ch;chip.textContent=(ch+1)+' · '+CHAP[ch][1];[...chapEl.children].forEach((b,n)=>b.className=n===ch?'on':'')}
+ const cf=lastOf(CODE,t);if(cf!==ck){ck=cf;cfgEl.textContent=CODE[cf][1]}
+ const wi=lastOf(WIRE,t);if(wi!==wk){wk=wi;wireEl.textContent=WIRE[wi][1];wireEl.classList.remove('fresh');void wireEl.offsetWidth;wireEl.classList.add('fresh')}
+ const ti=lastOf(TOK,t);if(ti!==tk){tk=ti;tokEl.innerHTML=TOK[ti][1]}
+ let nowI=-1;const st=CHECKS.map((c,i)=>{const done=t>=V6||(t>=V5&&t>=c[1]);if(t>=V5&&t<V6&&t>=c[1])nowI=i;return done});const key=st.join()+nowI;
+ if(key!==chkKey){chkKey=key;chkEl.innerHTML=CHECKS.map((c,i)=>'<li class="'+(st[i]?'ok':'')+(i===nowI?' now':'')+'">'+c[0]+'</li>').join('')}
+ const n=LOG.filter(l=>l[0]<=t).length;if(n!==logN){logN=n;logEl.textContent='';LOG.slice(Math.max(0,n-60),n).forEach(l=>{const s=document.createElement('span');if(l[2])s.className=l[2];s.textContent=l[1]+'\n';logEl.appendChild(s)});logEl.scrollTop=logEl.scrollHeight}
+ if(document.activeElement!==scrub)scrub.value=t;timeEl.textContent=fmt(t)+' / '+fmt(END)}
+let playing=!reduce,speed=1,last=performance.now(),quizOn=true,asked=new Set(),qOpen=false,resumeAfter=false;
+function setPlay(v){playing=v;playBtn.textContent=playing?'Pause':(T>=END?'Replay':'Play')}
+function openQuiz(q){qOpen=true;resumeAfter=playing;setPlay(false);qq.textContent=q[1];qa.textContent=q[2];qa.hidden=true;$('qrev').hidden=false;quiz.hidden=false;$('qrev').focus({preventScroll:true})}
+function closeQuiz(resume){if(!qOpen)return;qOpen=false;quiz.hidden=true;if(resume&&resumeAfter)setPlay(true)}
+$('qrev').onclick=()=>{qa.hidden=false;$('qrev').hidden=true;$('qgo').focus({preventScroll:true})};$('qgo').onclick=()=>closeQuiz(true);
+qzBtn.onclick=()=>{quizOn=!quizOn;qzBtn.setAttribute('aria-pressed',String(quizOn))};
+const primer=$('primer');let primerOn=true,pOpen=false,pCh=0,pTerm=0,pAuto=false,pT=0,pResume=false;const pShown=new Set();const PDUR=12;
+function renderP(){const pr=PRIMERS[pCh],tm=pr.terms[pTerm];$('ptag').textContent='Before chapter '+(pCh+1)+' · '+CHAP[pCh][1]+' · term '+(pTerm+1)+' of '+pr.terms.length;$('pwhy').textContent=pr.why;$('pterm').textContent=tm[0];$('pdef').textContent=tm[1];$('pana').textContent='Think of it as: '+tm[2];$('pfig').innerHTML=tm[3];const sv=$('pfig').querySelector('svg');if(sv&&reduce&&sv.pauseAnimations)sv.pauseAnimations();$('pdots').innerHTML=pr.terms.map((_,i)=>'<i class="'+(i===pTerm?'on':'')+'"></i>').join('');$('pback').disabled=pTerm===0;$('pnext').textContent=pTerm===pr.terms.length-1?'Start chapter':'Next term';$('pbar').style.width='0'}
+function openPrimer(ch,auto){if(!primerOn||!PRIMERS[ch])return false;closeQuiz(false);pOpen=true;pCh=ch;pTerm=0;pT=0;pAuto=auto&&!reduce;pResume=auto||playing;setPlay(false);primer.hidden=false;pShown.add(ch);renderP();$('pnext').focus({preventScroll:true});return true}
+function closePrimer(resume){if(!pOpen)return;pOpen=false;primer.hidden=true;if(resume&&pResume)setPlay(true)}
+function pStep(d,user){if(user)pAuto=false;const n=PRIMERS[pCh].terms.length;if(pTerm+d>=n){closePrimer(true);return}pTerm=Math.max(0,pTerm+d);pT=0;renderP()}
+$('pnext').onclick=()=>pStep(1,true);$('pback').onclick=()=>pStep(-1,true);$('pskip').onclick=()=>closePrimer(true);
+const pzBtn=$('pz');pzBtn.onclick=()=>{primerOn=!primerOn;pzBtn.setAttribute('aria-pressed',String(primerOn));if(!primerOn)closePrimer(true)};
+playBtn.onclick=()=>{closeQuiz(false);if(pOpen){closePrimer(false);setPlay(true);return}if(!playing&&T>=END){T=0;asked.clear();pShown.clear();setPlay(true);openPrimer(0,true);return}setPlay(!playing)};
+$('restart').onclick=()=>{closeQuiz(false);closePrimer(false);T=0;asked.clear();pShown.clear();setPlay(true);openPrimer(0,true)};
+const sp=$('speed');sp.onclick=()=>{speed=speed===1?1.5:speed===1.5?.75:1;sp.textContent=speed+'×'};
+scrub.addEventListener('input',()=>{T=+scrub.value;closeQuiz(false);closePrimer(false);CHAP.forEach((c,j)=>{if(c[0]<T)pShown.add(j);else pShown.delete(j)});QUIZ.forEach(q=>{if(q[0]<T)asked.add(q[0]);else asked.delete(q[0])})});
+addEventListener('keydown',e=>{if(pOpen){if(e.key==='ArrowRight')pStep(1,true);if(e.key==='ArrowLeft')pStep(-1,true);return}if(e.target===scrub||qOpen)return;if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();playBtn.click()}if(e.key==='ArrowRight')T=Math.min(END,T+5);if(e.key==='ArrowLeft')T=Math.max(0,T-5)});
+const v3=new THREE.Vector3();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(pOpen&&pAuto){pT+=dt*speed;$('pbar').style.width=Math.min(100,pT/PDUR*100)+'%';if(pT>=PDUR)pStep(1,false)}
+ if(playing){let nt=T+dt*speed;if(primerOn){const ci=CHAP.findIndex((c,i)=>i>0&&!pShown.has(i)&&T<c[0]&&nt>=c[0]);if(ci>0){T=CHAP[ci][0]+.01;openPrimer(ci,true);nt=T}}if(playing){if(quizOn){const q=QUIZ.find(q=>!asked.has(q[0])&&T<q[0]&&nt>=q[0]);if(q){asked.add(q[0]);T=q[0];openQuiz(q)}else T=nt}else T=nt}if(T>=END){T=END;setPlay(false)}}
+ if(!drag){yaw*=.985;pitch*=.985}
+ const c=camAt(T),tg=c[1],off=c[0].clone().sub(tg);off.multiplyScalar(Math.max(1,1.6/cam.aspect));off.applyAxisAngle(V(0,1,0),yaw);off.applyAxisAngle(V(1,0,0),-pitch);cam.position.copy(tg).add(off);cam.lookAt(tg);
+ anim.forEach(a=>{const r=evalK(a.k,T);a.m.position.set(r[0],r[1],r[2]);a.m.scale.setScalar(r[4]);a.ms.forEach((x,i)=>{x.opacity=r[3]*a.base[i]});a.m.visible=r[3]>.01;const ud=a.m.userData;if(a.m.visible&&ud.wobble)a.m.rotation.set(Math.sin(T*2.2+r[0])*.12,Math.sin(T*1.6+r[0])*.35,0);else if(a.m.visible&&ud.spin)a.m.rotation.set(.3,T*2.5+r[0],0)});
+ R.render(scene,cam);
+ const fw=fig.clientWidth,fh=fig.clientHeight;
+ labs.forEach(L=>{const o=cl((T-L.a)/.4)*cl((L.b-T)/.4);if(o<.01){if(L.e.style.opacity!=='0')L.e.style.opacity=0;return}v3.copy(L.pos).project(cam);if(v3.z>1||Math.abs(v3.x)>1.1||Math.abs(v3.y)>1.1){L.e.style.opacity=0;return}L.e.style.opacity=o;L.e.style.left=((v3.x+1)/2*fw)+'px';L.e.style.top=((1-v3.y)/2*fh)+'px'});
+ ui(T);requestAnimationFrame(frame)}
+setPlay(playing);if(primerOn)openPrimer(0,!reduce);requestAnimationFrame(frame);
+window.__dbg={setT:v=>{T=v},prim:(c,k)=>{openPrimer(c,false);pTerm=k;renderP();return PRIMERS[c].terms.length},stop:()=>{closePrimer(false);quizOn=false;primerOn=false;setPlay(false)}};
+}
+</script>
+</body></html>
