@@ -459,5 +459,22 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 setPlay(playing);if(primerOn)openPrimer(0,!reduce);requestAnimationFrame(frame);
 }
 </script>
+
+<style id="theme-crdb">
+/* THEME indigo + mint: a distributed-SQL look, so this page reads differently from the Kafka one */
+:root{--bg:light-dark(#ecebfb,#13122a);--ink:light-dark(#17152e,#ecebfa);--soft:light-dark(#54517a,#a9a6d0);--card:light-dark(#f8f7ff,#1d1b3a);--line:light-dark(#d2cef3,#36335f);--teal:light-dark(#5b3fd6,#7a62f0);--claret:light-dark(#c0175d,#ff6fa3)}
+body{border-top:6px solid;border-image:linear-gradient(90deg,#5b3fd6,#7c5cff 45%,#2fd3a6) 1}
+.top{position:relative;padding-right:calc(max(4vw,16px) + 270px)}.top::after{content:"";position:absolute;right:max(4vw,16px);bottom:0;width:250px;height:118px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 260 124'%3E %3Cg fill='none' stroke='%237c5cff' stroke-opacity='.45' stroke-width='1.6'%3E %3Cpath d='M130 20L226 54L192 104L68 104L34 54Z'/%3E %3Cpath d='M130 20L192 104M130 20L68 104M34 54L226 54M34 54L192 104M226 54L68 104' stroke-dasharray='3 4'/%3E %3C/g%3E %3Crect x='105' y='6' width='50' height='28' rx='7' fill='%231c1846' stroke='%237c5cff' stroke-width='1.6'/%3E %3Crect x='111' y='14' width='10' height='12' rx='2' fill='%237c5cff'/%3E%3Crect x='124' y='14' width='10' height='12' rx='2' fill='%23ffb547'/%3E%3Crect x='137' y='14' width='10' height='12' rx='2' fill='%234cc3ff'/%3E %3Crect x='201' y='40' width='50' height='28' rx='7' fill='%231c1846' stroke='%237c5cff' stroke-width='1.6'/%3E %3Crect x='207' y='48' width='10' height='12' rx='2' fill='%232fd3a6'/%3E%3Crect x='220' y='48' width='10' height='12' rx='2' fill='%23ff6fa8'/%3E%3Crect x='233' y='48' width='10' height='12' rx='2' fill='%237c5cff'/%3E %3Crect x='167' y='90' width='50' height='28' rx='7' fill='%231c1846' stroke='%237c5cff' stroke-width='1.6'/%3E %3Crect x='173' y='98' width='10' height='12' rx='2' fill='%23ffb547'/%3E%3Crect x='186' y='98' width='10' height='12' rx='2' fill='%234cc3ff'/%3E%3Crect x='199' y='98' width='10' height='12' rx='2' fill='%232fd3a6'/%3E %3Crect x='43' y='90' width='50' height='28' rx='7' fill='%231c1846' stroke='%237c5cff' stroke-width='1.6'/%3E %3Crect x='49' y='98' width='10' height='12' rx='2' fill='%23ff6fa8'/%3E%3Crect x='62' y='98' width='10' height='12' rx='2' fill='%237c5cff'/%3E%3Crect x='75' y='98' width='10' height='12' rx='2' fill='%23ffb547'/%3E %3Crect x='9' y='40' width='50' height='28' rx='7' fill='%231c1846' stroke='%237c5cff' stroke-width='1.6'/%3E %3Crect x='15' y='48' width='10' height='12' rx='2' fill='%234cc3ff'/%3E%3Crect x='28' y='48' width='10' height='12' rx='2' fill='%232fd3a6'/%3E%3Crect x='41' y='48' width='10' height='12' rx='2' fill='%23ff6fa8'/%3E %3C/svg%3E") center/contain no-repeat}
+@media(max-width:900px){.top{padding-right:max(4vw,16px)}.top::after{display:none}}
+#scrub{accent-color:var(--teal)}
+.log{background:#100f24;color:#d6d3f2;border:1px solid #2c2960}
+.quiz div,.pcard{background:#f8f7ff;color:#17152e}
+.quiz b{color:#c0175d}
+.quiz p.a,.pana{border-left-color:#5b3fd6;background:#ecebfd}
+.quiz .row button,.pcard .row button{border-color:#d2cef3;color:#17152e}
+.quiz .row button.pri,.pcard .row button.pri{background:#17152e;border-color:#17152e;color:#fff}
+.ptag{color:#5b3fd6}.pwhy{color:#3b3860}
+.pdots i{background:#d2cef3}.pdots i.on,.pbar i{background:#5b3fd6}.pbar{background:#e2dff7}
+</style>
 </body>
 </html>
