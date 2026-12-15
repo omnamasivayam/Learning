@@ -19,6 +19,7 @@ input[type=search]{flex:1 1 260px;font:16px "Libre Franklin",sans-serif;min-heig
 select,.btn{font:600 15px "Libre Franklin",sans-serif;min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .btn:hover,select:hover{border-color:var(--ink)}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.danger{background:var(--claret);border-color:var(--claret);color:#fff}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .count{color:var(--soft);font-size:14px;margin:0 0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px;list-style:none;padding:0;margin:0}
@@ -26,32 +27,56 @@ select,.btn{font:600 15px "Libre Franklin",sans-serif;min-height:46px;padding:0 
 .band{height:84px;position:relative;background:var(--a);overflow:hidden}
 .band::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.22) 1px,transparent 1.6px) 0 0/14px 14px}
 .band span{position:absolute;right:14px;bottom:6px;font:800 54px/1 "Libre Franklin",sans-serif;color:rgba(255,255,255,.28);letter-spacing:-.04em}
-.body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
-.card h2{font-size:21px;font-weight:800;letter-spacing:-.015em;line-height:1.15;margin:0}
-.card h2 a{color:inherit;text-decoration:none}.card h2 a:hover{text-decoration:underline}
-.desc{margin:0;color:var(--soft);font-size:15px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.card.open .desc{-webkit-line-clamp:unset}
-.more{all:unset;cursor:pointer;color:var(--teal);font-size:14px;font-weight:600;align-self:start}
-.tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--teal)}
-.meta{font-size:13px;color:var(--soft);margin-top:auto;padding-top:6px}
-.acts{display:flex;gap:8px}.acts .btn{min-height:42px;flex:1;justify-content:center}
-.empty{padding:40px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:14px}
-footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
-footer a{color:var(--teal)}
-.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
-.tabs button{font:600 14px "Libre Franklin",sans-serif;min-height:38px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--soft);cursor:pointer}
-.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .band .kind{position:absolute;left:14px;top:12px;font:700 12px/1 "Libre Franklin",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:rgba(0,0,0,.28);padding:5px 8px;border-radius:6px}
 .band.vid{cursor:pointer;display:block;width:100%;border:0;padding:0}
 .band.vid::after{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6l10 6-10 6z' fill='%231a1817'/%3E%3C/svg%3E") center/22px no-repeat;transition:transform .15s}
 .band.vid:hover::after{transform:scale(1.1)}
-dialog{padding:0;border:0;border-radius:14px;background:#000;max-width:min(1100px,94vw);width:100%;color:#fff;overflow:hidden}
+.body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h2{font-size:21px;font-weight:800;letter-spacing:-.015em;line-height:1.15;margin:0}
+.card h2 a{color:inherit;text-decoration:none}.card h2 a:hover{text-decoration:underline}
+.desc{margin:0;color:var(--soft);font-size:15px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.card.open .desc{-webkit-line-clamp:unset}
+.more{all:unset;cursor:pointer;color:var(--teal);font-size:14px;font-weight:600;align-self:start}
+.tags{display:flex;flex-wrap:wrap;gap:6px}.tags span{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--teal)}
+.meta{font-size:13px;color:var(--soft);margin-top:auto;padding-top:6px}
+.acts{display:flex;gap:8px}.acts .btn{min-height:42px;flex:1;justify-content:center;padding:0 10px}
+.mng{display:none;gap:18px;font-size:14px;padding-top:2px}
+.manage .mng{display:flex}
+.mng button{all:unset;cursor:pointer;font-weight:600;color:var(--teal)}
+.mng button.del{color:var(--claret)}
+.mng button:hover{text-decoration:underline}
+.mng button:focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:3px}
+.empty{padding:40px;text-align:center;color:var(--soft);border:1px dashed var(--line);border-radius:14px}
+footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--soft);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center}
+footer a{color:var(--teal)}
+.linkbtn{all:unset;cursor:pointer;color:var(--teal);text-decoration:underline}
+.linkbtn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.mode{font-weight:600;color:var(--ink)}
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.tabs button{font:600 14px "Libre Franklin",sans-serif;min-height:38px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--soft);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+body.drop::after{content:"Drop .html or video files to add them";position:fixed;inset:12px;border:3px dashed var(--teal);border-radius:18px;background:color-mix(in srgb,var(--bg) 85%,transparent);display:grid;place-items:center;font:800 26px "Libre Franklin",sans-serif;color:var(--teal);pointer-events:none;z-index:5}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:10px;font-size:15px;font-weight:600;max-width:92vw;z-index:10;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#dlg{padding:0;border:0;border-radius:14px;background:#000;max-width:min(1100px,94vw);width:100%;color:#fff;overflow:hidden}
 dialog::backdrop{background:rgba(10,8,7,.82)}
-dialog video{display:block;width:100%;max-height:78vh;background:#000}
+#dlg video{display:block;width:100%;max-height:78vh;background:#000}
 .vbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;background:#151110;font-size:15px}
 .vbar strong{flex:1 1 200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vbar a,.vbar button{font:600 14px "Libre Franklin",sans-serif;color:#fff;background:none;border:1px solid #555;border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none}
 .vbar a:hover,.vbar button:hover{border-color:#fff}
+#ed{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:22px;width:min(600px,94vw)}
+#ed h2{margin:0 0 4px;font-size:22px;font-weight:800;letter-spacing:-.015em}
+#ed form{display:grid;gap:14px}
+#ed label{display:grid;gap:5px;font-weight:600;font-size:14px}
+#ed input,#ed textarea{font:16px/1.5 "Libre Franklin",sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+#ed textarea{min-height:150px;resize:vertical}
+#ed textarea.code{font:13px/1.45 ui-monospace,Consolas,monospace;min-height:120px}
+.hint{font-size:14px;color:var(--soft);margin:0}
+.file{font:13px ui-monospace,Consolas,monospace;color:var(--soft);margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.row .spacer{flex:1}
+.gh{display:grid;gap:10px;padding:14px;border-radius:10px;background:color-mix(in srgb,var(--teal) 10%,transparent)}
+.gh ol{margin:0;padding-left:20px;font-size:14px}
 </style>
 </head>
 <body>
@@ -62,13 +87,43 @@ dialog video{display:block;width:100%;max-height:78vh;background:#000}
     <input type="search" id="q" placeholder="Search titles and descriptions…" aria-label="Search explainers and videos">
     <div class="tabs" id="tabs" role="group" aria-label="Show"><button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="explainer" aria-pressed="false">Explainers</button><button type="button" data-k="video" aria-pressed="false">Videos</button></div>
     <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="az">A to Z</option></select>
+    <button type="button" class="btn pri" id="add" hidden>+ Add files</button>
+    <input type="file" id="pick" multiple accept=".html,.htm,.mp4,.webm,.mov,.m4v" hidden>
     <a class="btn" id="zip" hidden>Download all (.zip)</a>
   </div>
   <p class="count" id="count" aria-live="polite"></p>
   <ul class="grid" id="grid"></ul>
   <footer><span id="upd"></span><span id="own"></span></footer>
 </main>
+
 <dialog id="dlg" aria-label="Video player"><video id="vid" controls playsinline preload="metadata"></video><div class="vbar"><strong id="vt"></strong><a id="vx" target="_blank" rel="noopener">Open explainer</a><a id="vd">Download</a><button type="button" id="vc">Close</button></div></dialog>
+
+<dialog id="ed" aria-labelledby="edh">
+  <form id="eform">
+    <div><h2 id="edh">Edit details</h2><p class="file" id="ef"></p></div>
+    <label>Title<input id="et" maxlength="300" placeholder="Leave empty to use the file's own title"></label>
+    <label>Description<textarea id="edesc" maxlength="5000"></textarea></label>
+    <label>Tags <span class="hint">separated by commas</span><input id="etags" placeholder="Databases, Streaming"></label>
+    <div class="gh" id="eout" hidden>
+      <p class="hint" id="ecopy"></p>
+      <ol>
+        <li><a id="egh" target="_blank" rel="noopener">Open library.json on GitHub</a> (sign in if asked).</li>
+        <li>Select all the text there (Ctrl+A), paste (Ctrl+V), and click <b>Commit changes</b>.</li>
+        <li>The site shows the new text about a minute later.</li>
+      </ol>
+      <textarea class="code" id="ejson" readonly aria-label="New contents of library.json"></textarea>
+    </div>
+    <div class="row">
+      <button type="button" class="btn" id="ereset" hidden>Use the file's own text</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="ecancel">Cancel</button>
+      <button type="submit" class="btn pri" id="esave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -77,8 +132,18 @@ const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return PAL[Mat
 const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB';
 const day=d=>new Date(d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props||{});e.append(...kids.filter(k=>k!=null));return e};
-let items=[],kind='';
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+
+// mode: 'local'  = scripts/serve.mjs on this computer: add, edit and delete save straight to the folder
+//       'hosted' = GitHub Pages: the same buttons hand off to GitHub, where the owner commits the change
+//       'view'   = any other server (e.g. python -m http.server), or a visitor on someone else's local server
+let items=[],kind='',cat={},mode='view';
+const gh=()=>'https://github.com/'+cat.repo;
+const branch=()=>cat.branch||'main';
+
+let toastTimer;
+function toast(msg,ms=4000){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);if(ms)toastTimer=setTimeout(()=>t.hidden=true,ms)}
+
 function summary(list){
   const e=list.filter(i=>i.kind!=='video').length,v=list.length-e;
   return [e?plural(e,'explainer'):'',v?plural(v,'video'):''].filter(Boolean).join(' · ')||'0 items';
@@ -90,6 +155,8 @@ function render(){
   $('count').textContent=summary(list)+(list.length===items.length?'':' (of '+items.length+')');
   $('grid').replaceChildren(...(list.length?list.map(card):[el('li',{className:'empty'},q?'Nothing matches “'+q+'”.':'Nothing here yet.')]));
 }
+
+/* ---------- video player ---------- */
 function play(file){
   const v=items.find(i=>i.file===file);if(!v)return;
   const href=encodeURI(v.file);
@@ -102,6 +169,11 @@ function play(file){
   $('vid').play().catch(()=>{});
 }
 function stop(){$('vid').pause();$('vid').removeAttribute('src');$('vid').load();if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
+$('vc').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('close',stop);
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+
+/* ---------- cards ---------- */
 function card(i){
   const isVid=i.kind==='video',href=encodeURI(i.file),name=i.file.split('/').pop();
   const li=el('li',{className:'card'});li.style.setProperty('--a',hue(i.title));
@@ -110,9 +182,8 @@ function card(i){
   more.onclick=()=>{li.classList.toggle('open');more.textContent=li.classList.contains('open')?'Show less':'Read more'};
   const initials=i.title.split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)).slice(0,2).map(w=>w[0].toUpperCase()).join('');
   const label=el('b',{className:'kind',textContent:isVid?'Video':'Explainer'});
-  const band=isVid?el('button',{className:'band vid',type:'button',ariaLabel:'Play '+i.title},label,el('span',{textContent:initials}))
+  const band=isVid?el('button',{className:'band vid',type:'button',ariaLabel:'Play '+i.title,onclick:()=>play(i.file)},label,el('span',{textContent:initials}))
                   :el('div',{className:'band'},label,el('span',{textContent:initials}));
-  if(isVid)band.onclick=()=>play(i.file);
   const titleLink=isVid?el('a',{href:'#watch='+encodeURIComponent(i.file),textContent:i.title,onclick:e=>{e.preventDefault();play(i.file)}})
                        :el('a',{href,target:'_blank',rel:'noopener',textContent:i.title});
   const acts=isVid
@@ -126,26 +197,137 @@ function card(i){
     el('div',{className:'body'},
       el('h2',{},titleLink),
       desc,
-      i.description&&i.description.length>220?more:null,
+      i.description&&(i.description.length>220||i.description.includes('\n'))?more:null,
       i.tags.length?el('div',{className:'tags'},...i.tags.map(t=>el('span',{textContent:t}))):null,
-      el('div',{className:'meta',textContent:'Updated '+day(i.updated)+' · '+kb(i.size)}),
-      el('div',{className:'acts'},...acts)));
+      el('div',{className:'meta',textContent:'Updated '+day(i.updated)+' · '+kb(i.size)+(i.edited?' · details edited':'')}),
+      el('div',{className:'acts'},...acts),
+      el('div',{className:'mng'},
+        el('button',{type:'button',textContent:'Edit details',onclick:()=>openEdit(i)}),
+        el('button',{type:'button',className:'del',textContent:'Delete',onclick:()=>del(i)}))));
   return li;
 }
+
+/* ---------- talking to the local server ---------- */
+async function api(path,body){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Library':'1'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
+function send(f,overwrite){
+  return new Promise((ok,fail)=>{
+    const x=new XMLHttpRequest();
+    x.open('POST','api/upload?name='+encodeURIComponent(f.name)+(overwrite?'&overwrite=1':''));
+    x.setRequestHeader('X-Library','1');
+    x.upload.onprogress=e=>{if(e.lengthComputable&&e.total>2e6)toast('Adding '+f.name+' … '+Math.round(e.loaded/e.total*100)+'%',0)};
+    x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch{}
+      x.status<300?ok(j):fail(Object.assign(new Error(j.error||'HTTP '+x.status),{status:x.status}))};
+    x.onerror=()=>fail(new Error('the server did not answer'));
+    x.send(f);
+  });
+}
+async function addFiles(files){
+  const added=[];
+  for(const f of files){
+    try{added.push((await send(f)).file)}
+    catch(e){
+      if(e.status===409&&confirm(e.message+' Replace it with the file you picked?')){
+        try{added.push((await send(f,true)).file)}catch(e2){toast('Could not add '+f.name+': '+e2.message,6000)}
+      }else if(e.status!==409)toast('Could not add '+f.name+': '+e.message,6000);
+    }
+  }
+  await load();
+  if(added.length)toast('Added '+added.join(', '));
+}
+
+/* ---------- edit details ---------- */
+let editing=null;
+function openEdit(i){
+  editing=i;
+  $('ef').textContent=i.file;
+  $('et').value=i.title;$('edesc').value=i.description;$('etags').value=i.tags.join(', ');
+  $('eout').hidden=true;$('esave').textContent=mode==='local'?'Save':'Prepare change for GitHub';
+  $('ereset').hidden=!(mode==='local'&&i.edited);
+  $('ed').showModal();$('edesc').focus();
+}
+$('ecancel').onclick=()=>$('ed').close();
+$('ereset').onclick=async()=>{
+  try{await api('api/meta',{file:editing.file,reset:true});$('ed').close();await load();toast('Back to the file\'s own text.')}
+  catch(e){toast('Could not reset: '+e.message,6000)}
+};
+$('eform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const entry={title:$('et').value.trim(),description:$('edesc').value.trim(),
+    tags:$('etags').value.split(',').map(s=>s.trim()).filter(Boolean)};
+  if(mode==='local'){
+    try{await api('api/meta',{file:editing.file,...entry});$('ed').close();await load();toast('Saved.')}
+    catch(err){toast('Could not save: '+err.message,6000)}
+    return;
+  }
+  // GitHub Pages can't save anything itself: build the new library.json for the owner to commit on GitHub.
+  const ov={...(cat.overrides||{}),[editing.file]:entry};
+  const text=JSON.stringify(Object.fromEntries(Object.keys(ov).sort().map(k=>[k,ov[k]])),null,2)+'\n';
+  $('ejson').value=text;
+  $('egh').href=gh()+'/edit/'+branch()+'/library.json';
+  let copied=false;try{await navigator.clipboard.writeText(text);copied=true}catch{}
+  $('ecopy').textContent=copied?'The new contents of library.json are copied to your clipboard.':'Copy the text in the box below first (click it, Ctrl+A, Ctrl+C).';
+  $('eout').hidden=false;$('egh').focus();
+});
+
+/* ---------- delete ---------- */
+async function del(i){
+  if(mode==='hosted'){
+    if(confirm('Deleting happens on GitHub. Open the delete page for '+i.file+'? Click "Commit changes" there to confirm.'))
+      window.open(gh()+'/delete/'+branch()+'/'+encodeURI(i.file),'_blank','noopener');
+    return;
+  }
+  if(!confirm('Delete “'+i.title+'”?\n\nThis removes '+i.file+' from the folder on this computer.'))return;
+  try{await api('api/delete',{file:i.file});await load();toast('Deleted '+i.file)}
+  catch(e){toast('Could not delete: '+e.message,6000)}
+}
+
+/* ---------- adding files (local only) ---------- */
+$('add').onclick=()=>$('pick').click();
+$('pick').onchange=()=>{const f=[...$('pick').files];$('pick').value='';if(f.length)addFiles(f)};
+let dragDepth=0;
+const isFileDrag=e=>mode==='local'&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+document.addEventListener('dragenter',e=>{if(!isFileDrag(e))return;e.preventDefault();dragDepth++;document.body.classList.add('drop')});
+document.addEventListener('dragover',e=>{if(isFileDrag(e))e.preventDefault()});
+document.addEventListener('dragleave',e=>{if(!isFileDrag(e))return;if(--dragDepth<=0){dragDepth=0;document.body.classList.remove('drop')}});
+document.addEventListener('drop',e=>{if(!isFileDrag(e))return;e.preventDefault();dragDepth=0;document.body.classList.remove('drop');addFiles([...e.dataTransfer.files])});
+
+/* ---------- filters ---------- */
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.dataset.k;
   for(const x of $('tabs').children)x.setAttribute('aria-pressed',String(x===b));render()});
-$('vc').onclick=()=>$('dlg').close();
-$('dlg').addEventListener('close',stop);
-$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
-fetch('catalog.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(c=>{
-  items=c.items||[];
-  if(c.repo){const b=c.branch||'main';$('zip').href='https://github.com/'+c.repo+'/archive/refs/heads/'+b+'.zip';$('zip').hidden=false;
-    $('own').append(el('a',{href:'https://github.com/'+c.repo,textContent:'Source on GitHub'}),' · ',el('a',{href:'https://github.com/'+c.repo+'/upload/'+b+'/explainers',textContent:'Add an explainer'}),' · ',el('a',{href:'https://github.com/'+c.repo+'/upload/'+b+'/videos',textContent:'Add a video'}))}
-  $('upd').textContent='Catalog built '+day(c.generated);
-  render();
-  const m=/^#watch=(.+)$/.exec(location.hash);if(m)play(decodeURIComponent(m[1]));
-}).catch(()=>{$('grid').replaceChildren(el('li',{className:'empty',textContent:'Could not load catalog.json. Locally, run: node scripts/build-catalog.mjs, then serve this folder.'}))});
 $('q').addEventListener('input',render);$('sort').addEventListener('change',render);
+
+/* ---------- start ---------- */
+function load(){
+  return fetch('catalog.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(c=>{cat=c;items=c.items||[];render();return c});
+}
+function setManage(on){document.body.classList.toggle('manage',on);const b=$('mtoggle');if(b)b.textContent=on?'Done managing':'Manage';try{localStorage.setItem('lib-manage',on?'1':'')}catch{}}
+load().then(c=>{
+  mode=c.local?(c.canEdit?'local':'view'):(c.repo?'hosted':'view');
+  $('upd').textContent='Catalog built '+day(c.generated);
+  if(mode==='local'){
+    document.body.classList.add('manage');
+    $('add').hidden=false;
+    $('upd').prepend(el('span',{className:'mode',textContent:'Local mode'}),' · changes save to this folder · drag files onto the page to add them · ');
+  }
+  if(c.repo){
+    const b=branch();
+    $('zip').href=gh()+'/archive/refs/heads/'+b+'.zip';$('zip').hidden=false;
+    $('own').append(el('a',{href:gh(),textContent:'Source on GitHub'}),' · ',
+      el('a',{href:gh()+'/upload/'+b+'/explainers',textContent:'Add an explainer'}),' · ',
+      el('a',{href:gh()+'/upload/'+b+'/videos',textContent:'Add a video'}));
+    if(mode==='hosted'){
+      $('own').append(' · ',el('button',{type:'button',className:'linkbtn',id:'mtoggle',onclick:()=>setManage(!document.body.classList.contains('manage'))}));
+      let on=false;try{on=!!localStorage.getItem('lib-manage')}catch{}
+      setManage(on);
+    }
+  }
+  const m=/^#watch=(.+)$/.exec(location.hash);if(m)play(decodeURIComponent(m[1]));
+}).catch(()=>{$('grid').replaceChildren(el('li',{className:'empty',textContent:'Could not load catalog.json. Locally, run: node scripts/serve.mjs, then open http://localhost:8000.'}))});
 }
 </script>
 </body>
