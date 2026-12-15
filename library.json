@@ -1,1 +1,7 @@
-{}
+{
+  "videos/23x5 The Night Is Shrinking - Narrated.mp4": {
+    "title": "The Night Is Shrinking (Narrated)",
+    "description": "Narrated walkthrough of The Night Is Shrinking: how US equities moving to 23x5 trading shrinks the overnight window from eight hours to one, and what that does to batch jobs, reconciliation, corporate actions, margin calls, database maintenance and deployments.",
+    "tags": []
+  }
+}
