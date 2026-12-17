@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Java 8 → 25: The Team Migration Guide</title>
+<meta name="claude:search" content="A two-pane migration guide for Java teams moving from Java 5, 8 and 17 habits to Java 21 and 25. Each step shows the old code beside the modern equivalent with arrows linking the lines, the Java version it arrived in, and an honest verdict on the gain: performance, memory, safety, readability, less code, or purely cosmetic. Animated visuals explain virtual threads, pinning, scoped values, sealed exhaustiveness, sequenced collections, stream gatherers, garbage collectors, compact object headers and the AOT cache. Includes a version picker, migration playbook with jdeps and OpenRewrite, an old-idiom-to-modern translation table, free runtime wins and JVM flags, breaking changes by version, and preview features to avoid.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a principal engineer briefing the team: here is the Java 8 habit, here is the Java 25 way, here is honestly what it buys you
+   IDEA a two-pane before/after player with lines tied together by arrows and a verdict strip; animated diagrams where words fail
+   PICTURE amber "old" editor beside a cyan "new" editor on a deep indigo stage; reference handbook below
+   COLOUR cool paper page, indigo stage, amber = legacy, cyan = modern, lime = performance, violet = readability, grey = cosmetic
+   TYPE Outfit 800 headings, Atkinson Hyperlegible body, IBM Plex Mono code
+   LAYOUT laptop: two code panes + verdict strip; phone: stacked panes, numbered badges instead of arrows */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f9,#0d1024);--ink:light-dark(#141a36,#e8ebfa);--soft:light-dark(#545c80,#a3aacb);--card:light-dark(#ffffff,#151a36);--line:light-dark(#d6dbef,#2b3263);--acc:light-dark(#4338ca,#8b93ff);--old:#f59e0b;--new:#22d3ee}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+.top{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;justify-content:space-between;padding-bottom:6px}
+.top h1{font-size:clamp(32px,4.8vw,54px)}.top h1 .o{color:#d97706}.top h1 .n{color:#0891b2}
+.top p{margin:0;max-width:62ch;color:var(--soft)}
+.player{background:#0f1230;border-radius:16px;overflow:hidden;color:#e8ebfa;box-shadow:0 14px 0 -6px color-mix(in srgb,var(--ink) 14%,transparent)}
+.phead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px;border-bottom:1px solid #2b3263}
+.chip{font:700 13px "Atkinson Hyperlegible";padding:4px 11px;border-radius:99px;background:#8b93ff;color:#0f1230}
+.stitle{font:800 clamp(18px,2vw,22px) Outfit,sans-serif;flex:1 1 260px}
+.since{font:700 13px "IBM Plex Mono",monospace;padding:4px 10px;border-radius:8px;background:#1d2350;color:#a5f3fc;border:1px solid #2f3a80}
+.since.prev{color:#fbbf24;border-color:#7c5a12}
+.stepn{font-size:14px;color:#a3aacb}
+.stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;padding:16px;height:clamp(440px,36vw,520px)}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr);height:auto}}
+.pane{border-radius:12px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #2b3263;background:#0a0d24}
+.pane.old{border-color:#6b4a0c}.pane.new{border-color:#155e75}
+.ptab{display:flex;gap:8px;align-items:center;padding:8px 12px;font:600 13px "IBM Plex Mono",monospace;border-bottom:1px solid #1e2550}
+.pane.old .ptab{background:#2a1f0a;color:#fcd34d}.pane.new .ptab{background:#082f3a;color:#a5f3fc}
+.ptab b{font:800 12px Outfit;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:6px}
+.pane.old .ptab b{background:#f59e0b;color:#1f1402}.pane.new .ptab b{background:#22d3ee;color:#04222a}
+.ptab span{margin-left:auto;opacity:.75;font-size:12px}
+.cbody{flex:1;overflow:auto;padding:10px 0;font:13.5px/1.62 "IBM Plex Mono",monospace}
+@media(max-width:900px){.cbody{max-height:360px}}
+.ln{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:0 12px 0 44px;position:relative;opacity:0;transform:translateX(-6px);animation:lin .35s ease forwards;animation-delay:var(--d)}
+.ln::before{content:attr(data-n);position:absolute;left:6px;width:28px;text-align:right;color:#4a5280}
+.pane.old .ln.hl{background:linear-gradient(90deg,rgba(245,158,11,.22),rgba(245,158,11,.03));box-shadow:inset 3px 0 0 #f59e0b}
+.pane.new .ln.hl{background:linear-gradient(90deg,rgba(34,211,238,.22),rgba(34,211,238,.03));box-shadow:inset 3px 0 0 #22d3ee}
+@keyframes lin{to{opacity:1;transform:none}}
+.k1{color:#ff9ac1}.k2{color:#b8f28a}.k3{color:#fcd34d}.k4{color:#c4b5fd}.cm{color:#6f78a8;font-style:italic}
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#8b93ff;color:#0f1230;font:700 11px "Atkinson Hyperlegible";margin-left:6px;vertical-align:1px}
+.viz{border-radius:12px;background:#0a0d24;border:1px solid #2b3263;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.viz .ptab{background:#1a1f48;color:#c7cbf5}.viz .ptab b{background:#8b93ff;color:#0f1230}
+.vbody{flex:1;position:relative;padding:10px}
+.vbody svg{width:100%;height:100%;display:block}
+.intro{position:absolute;inset:16px;display:grid;align-content:center;gap:14px;z-index:3;background:#0f1230}
+.intro h3{font-size:clamp(24px,2.8vw,32px)}.intro h3 small{display:block;font:700 14px "Atkinson Hyperlegible";color:#8b93ff;margin-bottom:4px}
+.intro p.why{margin:0;color:#c7cbf5;max-width:85ch}
+.igrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.icard{background:#171c42;border:1px solid #2b3263;border-radius:12px;padding:12px 14px;display:grid;gap:6px;opacity:0;transform:translateY(12px);animation:rise .5s ease forwards;animation-delay:var(--d)}
+.icard b{font:800 16px Outfit;color:#fff;display:flex;justify-content:space-between;gap:8px}
+.icard b em{font:700 12px "IBM Plex Mono";font-style:normal;color:#a5f3fc}
+.icard span{font-size:15px;color:#d8dbf3;line-height:1.45}
+@keyframes rise{to{opacity:1;transform:none}}
+@media(max-width:900px){.intro{position:relative;inset:auto;grid-column:1/-1}}
+svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}
+svg.links path{fill:none;stroke:#c4b5fd;stroke-width:2;stroke-dasharray:6 5;animation:dash 1s linear infinite;opacity:.9}
+svg.links circle{fill:#c4b5fd}
+@keyframes dash{to{stroke-dashoffset:-22}}
+@media(max-width:900px){svg.links{display:none}}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;padding:12px 16px;border-top:1px solid #2b3263;align-items:start}
+@media(max-width:700px){.verdict{grid-template-columns:minmax(0,1fr)}}
+.tags{display:flex;flex-wrap:wrap;gap:6px;max-width:260px}
+.tg{font:700 12.5px "Atkinson Hyperlegible";padding:3px 9px;border-radius:99px;white-space:nowrap}
+.tg.perf{background:#d9f99d;color:#1a2e05}.tg.mem{background:#bbf7d0;color:#052e16}.tg.start{background:#a7f3d0;color:#022c22}.tg.safe{background:#a5f3fc;color:#083344}.tg.read{background:#ddd6fe;color:#2e1065}.tg.less{background:#e0e7ff;color:#1e1b4b}.tg.cos{background:#e2e8f0;color:#334155}.tg.warn{background:#fde68a;color:#422006}.tg.prev{background:#fecaca;color:#450a0a}
+.gains{margin:0;padding-left:20px;font-size:15.5px;line-height:1.5;color:#e8ebfa}
+.gains li{margin:2px 0}
+.gains b{color:#fff}
+.vl{font:700 15px Outfit;color:#c4b5fd;margin:0 0 4px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid #2b3263}
+.prog{height:4px;background:#2b3263}.prog i{display:block;height:100%;width:0;background:#8b93ff}
+button{font:700 15px "Atkinson Hyperlegible",sans-serif;min-height:44px;padding:0 15px;border-radius:10px;border:1px solid #3a4280;background:#171c42;color:#e8ebfa;cursor:pointer}
+button:hover{border-color:#8b93ff}button:focus-visible{outline:3px solid #8b93ff;outline-offset:2px}
+#play{background:#8b93ff;color:#0f1230;border-color:#8b93ff;min-width:92px}
+.dots{display:flex;gap:3px;flex-wrap:wrap}.dots i{width:14px;height:6px;border-radius:3px;background:#2b3263;cursor:pointer}.dots i.on{background:#8b93ff}.dots i.done{background:#4c55a8}
+.chaps{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 14px}
+.chaps button{min-height:34px;font-size:13px;padding:0 11px;border-radius:99px}
+.chaps button.on{background:#8b93ff;color:#0f1230;border-color:#8b93ff}
+/* viz helpers */
+.vt{fill:#e8ebfa;font:600 12px "Atkinson Hyperlegible",sans-serif}.vt.s{fill:#a3aacb;font-size:11px}.vt.b{font:800 14px Outfit}.vt.m{font:500 11px "IBM Plex Mono",monospace}
+.fadein{opacity:0;animation:fi .6s ease forwards;animation-delay:var(--d,0s)}
+@keyframes fi{to{opacity:1}}
+.growx{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:gx .9s ease forwards;animation-delay:var(--d,0s)}
+@keyframes gx{to{transform:scaleX(1)}}
+@media(max-width:600px){.vbody{overflow-x:auto}.vbody svg{min-width:560px;height:auto}}
+/* reference */
+.ref{display:grid;gap:26px}
+.ref h2{font-size:clamp(28px,3.4vw,40px)}
+.ref>p{margin:-14px 0 0;color:var(--soft);max-width:72ch}
+.cs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;overflow-x:auto}
+.card.wide{grid-column:1/-1}
+.card h3{font-size:21px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.card h3 i{font-style:normal;width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--acc) 14%,transparent);font-size:16px}
+.card table{width:100%;border-collapse:collapse;font-size:15px}
+.card.wide table{min-width:860px}
+.card th{text-align:left;font-size:13px;color:var(--soft);font-weight:700;padding:6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+.card td{padding:6px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);vertical-align:top}
+.card code{font:13.5px "IBM Plex Mono",monospace;background:color-mix(in srgb,var(--acc) 10%,transparent);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.card pre{margin:0;font:13px/1.55 "IBM Plex Mono",monospace;background:#0f1230;color:#e8ebfa;padding:12px 14px;border-radius:10px;overflow-x:auto;white-space:pre}
+.card ol,.card ul{margin:0;padding-left:22px}.card li{margin:5px 0}
+.card .tg{font-size:12px}
+.filter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.filter button{min-height:36px;font-size:13.5px;background:var(--card);color:var(--ink);border-color:var(--line)}
+.filter button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.pk{border:2px solid var(--line);border-radius:12px;padding:12px}
+.pk.best{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 7%,transparent)}
+.pk h4{margin:0 0 4px;font:800 22px Outfit}.pk p{margin:4px 0;font-size:15px}
+.foot{color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Java <span class="o">8 habits</span> → Java <span class="n">25 code</span></h1>
+  <p>The team migration guide. Each step shows the Java 5/8/17 way beside the modern way, which release added it, and an honest verdict on what it buys you, including when it's only cosmetic. A full reference handbook sits below the player.</p>
+</header>
+<section class="band" style="padding-top:12px">
+  <div class="player">
+    <div class="phead"><span class="chip" id="chip"></span><span class="stitle" id="stitle"></span><span class="since" id="since"></span><span class="stepn" id="stepn"></span></div>
+    <div class="stage" id="stage">
+      <div class="pane old" id="pL"><div class="ptab"><b id="lTag">Before</b><span id="lFile"></span></div><div class="cbody" id="cL"></div></div>
+      <div class="pane new" id="pR"><div class="ptab"><b id="rTag">After</b><span id="rFile"></span></div><div class="cbody" id="cR"></div></div>
+      <div class="viz" id="viz" hidden><div class="ptab"><b>Visual</b><span id="vTitle"></span></div><div class="vbody" id="vbody"></div></div>
+      <div class="intro" id="intro" hidden></div>
+      <svg class="links" id="links" aria-hidden="true"></svg>
+    </div>
+    <div class="verdict" id="verdict"><div><p class="vl">What you gain</p><div class="tags" id="tags"></div></div><ul class="gains" id="gains" aria-live="polite"></ul></div>
+    <div class="prog"><i id="prog"></i></div>
+    <div class="ctl"><button id="prev" aria-label="Previous step">◀</button><button id="play">Pause</button><button id="next" aria-label="Next step">▶</button><button id="restart">Restart</button><button id="speed" aria-label="Playback speed">1×</button><div class="dots" id="dots"></div></div>
+    <div class="chaps" id="chaps"></div>
+  </div>
+</section>
+
+<section class="band ref" id="ref">
+<h2>Reference handbook</h2>
+<p>Keep this open while reviewing PRs. Everything here holds for Java 21 and 25; anything newer or still in preview is labelled. An independent explainer, not official guidance from any employer or vendor.</p>
+
+<div class="card wide"><h3><i>🎯</i>Which version should we target?</h3>
+<div class="pick">
+<div class="pk best"><h4>Java 25 · LTS</h4><p><b>Recommended.</b> Released Sept 2025. Virtual threads without synchronized pinning, scoped values, compact headers (flag), AOT cache, Stream gatherers.</p><p>Spring Boot 3.5.x / 4.0.x.</p></div>
+<div class="pk"><h4>Java 21 · LTS</h4><p>Fallback if a key library or agent isn't 25-ready. Virtual threads work, but <code>synchronized</code> blocks pin carriers.</p><p>Plan a second hop to 25.</p></div>
+<div class="pk"><h4>Java 26 / 27</h4><p>6-month releases (Mar / Sep 2026). 27 turns compact headers on by default and makes G1 the default everywhere. Try in a sandbox; don't standardise.</p></div>
+<div class="pk"><h4>Java 24</h4><p>Non-LTS and out of support. Skip it: everything it added is in 25.</p></div>
+</div></div>
+
+<div class="cs">
+<div class="card"><h3><i>🧭</i>Migration checklist</h3><ol>
+<li><b>Inventory:</b> <code>jdeps --jdk-internals</code> and <code>jdeprscan --release 25</code> on every jar; list Java agents (Datadog, APM) and their versions.</li>
+<li><b>Toolchain:</b> Maven 3.9+ / Gradle 8.14+; recent compiler, surefire and JaCoCo plugins; CI and Docker base images on JDK 25.</li>
+<li><b>Dependencies:</b> Spring Boot 3.5+/4.0, Lombok, Mockito/ByteBuddy, Jackson, Hibernate, Kafka clients, Datadog agent at versions that support JDK 25 class files.</li>
+<li><b>Run old bytecode on JDK 25</b> in dev and perf. Remove dead flags, add <code>--add-opens</code> only where proven needed (and ticket it).</li>
+<li><b>Compile with <code>--release 25</code>.</b> Fix javax/JAXB/Security Manager/<code>finalize</code> breakages.</li>
+<li><b>OpenRewrite</b> <code>UpgradeToJava25</code>, one module per PR.</li>
+<li><b>Measure</b> before/after: p99 latency, GC time, RSS, startup (JFR, GC logs, Datadog).</li>
+<li><b>Modernise new code</b> by team convention; refactor old code only when you touch it.</li></ol></div>
+
+<div class="card"><h3><i>🛠</i>Commands</h3><pre># JDK internals and deprecated APIs
+jdeps --jdk-internals --multi-release 25 -cp 'lib/*' app.jar
+jdeprscan --release 25 --class-path 'lib/*' app.jar
+
+# OpenRewrite (Maven, no pom change)
+mvn -U org.openrewrite.maven:rewrite-maven-plugin:run \
+  -Drewrite.recipeArtifactCoordinates=\
+    org.openrewrite.recipe:rewrite-migrate-java:RELEASE \
+  -Drewrite.activeRecipes=\
+    org.openrewrite.java.migrate.UpgradeToJava25
+# dry run: rewrite-maven-plugin:dryRun
+
+# Other useful recipes
+org.openrewrite.java.migrate.jakarta.JavaxMigrationToJakarta
+org.openrewrite.java.migrate.UpgradeToJava21
+
+# AOT cache (JDK 25)
+java -XX:AOTCacheOutput=app.aot -jar app.jar   # training
+java -XX:AOTCache=app.aot -jar app.jar         # production</pre></div>
+</div>
+
+<div class="card wide"><h3><i>🔁</i>Old idiom → modern equivalent</h3>
+<div class="filter" role="group" aria-label="Filter by benefit">
+<button class="on" data-f="all">All</button><button data-f="perf">⚡ Performance</button><button data-f="mem">🧠 Memory</button><button data-f="safe">🛡 Safety</button><button data-f="read">📖 Readability</button><button data-f="less">✂ Less code</button><button data-f="cos">🎨 Cosmetic only</button></div>
+<table id="xlate"><thead><tr><th>Old habit (Java 5/8)</th><th>Modern way</th><th>Since</th><th>Benefit</th></tr></thead><tbody><tr data-k="safe less"><td>Java 8 POJO with getters/equals/hashCode</td><td>record</td><td><code>16</code></td><td><span class="tg safe">🛡 safety</span> <span class="tg less">✂ less code</span></td></tr><tr data-k="safe"><td>Abstract base class + subclasses for events</td><td>sealed interface + records</td><td><code>17</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="safe less"><td>switch with break</td><td>switch expression <code>-&gt;</code></td><td><code>14</code></td><td><span class="tg safe">🛡 safety</span> <span class="tg less">✂ less code</span></td></tr><tr data-k="less"><td>instanceof then cast</td><td><code>if (o instanceof Filled f)</code></td><td><code>16</code></td><td><span class="tg less">✂ less code</span></td></tr><tr data-k="safe read"><td>if/else instanceof chain</td><td>pattern <code>switch</code> + record patterns + <code>when</code></td><td><code>21</code></td><td><span class="tg safe">🛡 safety</span> <span class="tg read">📖 readability</span></td></tr><tr data-k="cos"><td>Unused <code>e</code>/loop vars</td><td><code>_</code></td><td><code>22</code></td><td><span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="read less"><td>Concatenated SQL/JSON strings</td><td>text blocks <code>"""</code></td><td><code>15</code></td><td><span class="tg read">📖 readability</span> <span class="tg less">✂ less code</span></td></tr><tr data-k="cos"><td><code>String.format(fmt, …)</code></td><td><code>fmt.formatted(…)</code></td><td><code>15</code></td><td><span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="less"><td><code>trim().isEmpty()</code></td><td><code>isBlank()</code> / <code>strip()</code></td><td><code>11</code></td><td><span class="tg less">✂ less code</span></td></tr><tr data-k="less"><td><code>StringUtils.repeat</code></td><td><code>"-".repeat(n)</code></td><td><code>11</code></td><td><span class="tg less">✂ less code</span></td></tr><tr data-k="perf"><td><code>split("\r?\n")</code></td><td><code>lines()</code></td><td><code>11</code></td><td><span class="tg perf">⚡ perf</span></td></tr><tr data-k="perf read"><td>Manual <code>StringBuilder</code> for one-liners</td><td>plain <code>+</code> (indy concat)</td><td><code>9</code></td><td><span class="tg perf">⚡ perf</span> <span class="tg read">📖 readability</span></td></tr><tr data-k="safe"><td><code>getBytes()</code> with platform charset</td><td>explicit <code>UTF_8</code> (now the default)</td><td><code>18</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="safe mem less"><td><code>Collections.unmodifiableList(Arrays.asList())</code></td><td><code>List.of</code> / <code>Map.of</code> / <code>Set.of</code></td><td><code>9</code></td><td><span class="tg safe">🛡 safety</span> <span class="tg mem">🧠 memory</span> <span class="tg less">✂ less code</span></td></tr><tr data-k="safe"><td>Defensive <code>new ArrayList&lt;&gt;(x)</code> wrapper</td><td><code>List.copyOf(x)</code></td><td><code>10</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="less"><td><code>collect(Collectors.toList())</code></td><td><code>toList()</code> (unmodifiable)</td><td><code>16</code></td><td><span class="tg less">✂ less code</span></td></tr><tr data-k="read perf"><td><code>list.get(list.size()-1)</code></td><td><code>getLast()</code>, <code>reversed()</code></td><td><code>21</code></td><td><span class="tg read">📖 readability</span> <span class="tg perf">⚡ perf</span></td></tr><tr data-k="less"><td>Manual batching loop</td><td><code>Gatherers.windowFixed(n)</code></td><td><code>24</code></td><td><span class="tg less">✂ less code</span></td></tr><tr data-k="less perf"><td>Bounded thread pool for fan-out calls</td><td><code>Gatherers.mapConcurrent(n, f)</code></td><td><code>24</code></td><td><span class="tg less">✂ less code</span> <span class="tg perf">⚡ perf</span></td></tr><tr data-k="safe cos"><td><code>isPresent()</code> + <code>get()</code></td><td><code>ifPresentOrElse</code>, <code>orElseThrow()</code>, <code>isEmpty()</code></td><td><code>9–11</code></td><td><span class="tg safe">🛡 safety</span> <span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="perf mem"><td><code>Executors.newFixedThreadPool(200)</code> for I/O</td><td><code>newVirtualThreadPerTaskExecutor()</code></td><td><code>21</code></td><td><span class="tg perf">⚡ perf</span> <span class="tg mem">🧠 memory</span></td></tr><tr data-k="read"><td><code>CompletableFuture</code> chains for I/O</td><td>blocking code on virtual threads</td><td><code>21</code></td><td><span class="tg read">📖 readability</span></td></tr><tr data-k="perf"><td>Rewrite <code>synchronized</code> → <code>ReentrantLock</code> (21 advice)</td><td>keep <code>synchronized</code> on 24+</td><td><code>24</code></td><td><span class="tg perf">⚡ perf</span></td></tr><tr data-k="safe mem"><td><code>ThreadLocal</code> request context</td><td><code>ScopedValue</code></td><td><code>25</code></td><td><span class="tg safe">🛡 safety</span> <span class="tg mem">🧠 memory</span></td></tr><tr data-k="safe"><td>Manual cancel of sibling futures</td><td><code>StructuredTaskScope</code> (preview)</td><td><code>25 prev</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="safe read"><td><code>Date</code>/<code>Calendar</code>/<code>SimpleDateFormat</code></td><td><code>java.time</code> + <code>DateTimeFormatter</code></td><td><code>8</code></td><td><span class="tg safe">🛡 safety</span> <span class="tg read">📖 readability</span></td></tr><tr data-k="perf less"><td><code>HttpURLConnection</code></td><td><code>HttpClient</code> (HTTP/2; HTTP/3 in 26)</td><td><code>11</code></td><td><span class="tg perf">⚡ perf</span> <span class="tg less">✂ less code</span></td></tr><tr data-k="safe"><td><code>new URL(s)</code></td><td><code>URI.create(s).toURL()</code></td><td><code>20</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="less"><td><code>BufferedReader</code> loops</td><td><code>Files.readString</code>, <code>Files.lines</code>, <code>Path.of</code></td><td><code>11</code></td><td><span class="tg less">✂ less code</span></td></tr><tr data-k="less"><td><code>DatatypeConverter.printHexBinary</code></td><td><code>HexFormat.of().formatHex</code></td><td><code>17</code></td><td><span class="tg less">✂ less code</span></td></tr><tr data-k="cos"><td><code>n != null ? n : def</code></td><td><code>Objects.requireNonNullElse</code></td><td><code>9</code></td><td><span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="cos"><td><code>Math.max(lo, Math.min(hi, v))</code></td><td><code>Math.clamp(v, lo, hi)</code></td><td><code>21</code></td><td><span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="perf"><td><code>new Random()</code> for simulations</td><td><code>RandomGenerator.of("L64X128MixRandom")</code></td><td><code>17</code></td><td><span class="tg perf">⚡ perf</span></td></tr><tr data-k="cos"><td>Explicit local types</td><td><code>var</code></td><td><code>10</code></td><td><span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="read"><td>Static helper to validate before <code>super()</code></td><td>statements before <code>super()</code></td><td><code>25</code></td><td><span class="tg read">📖 readability</span></td></tr><tr data-k="cos"><td><code>try (Res r2 = r)</code></td><td><code>try (r)</code></td><td><code>9</code></td><td><span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="cos"><td><code>/** HTML javadoc */</code></td><td><code>/// Markdown</code></td><td><code>23</code></td><td><span class="tg cos">🎨 cosmetic</span></td></tr><tr data-k="safe"><td><code>finalize()</code></td><td>try-with-resources / <code>Cleaner</code></td><td><code>9</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="safe"><td><code>Thread.stop()</code></td><td><code>interrupt()</code></td><td><code>20</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="safe"><td><code>javax.persistence/servlet/validation</code></td><td><code>jakarta.*</code> (Spring Boot 3+)</td><td><code>—</code></td><td><span class="tg safe">🛡 safety</span></td></tr><tr data-k="perf"><td><code>-XX:+UseConcMarkSweepGC</code></td><td>G1 (default) or <code>-XX:+UseZGC</code></td><td><code>14</code></td><td><span class="tg perf">⚡ perf</span></td></tr><tr data-k="safe"><td><code>-Xmx2g</code> hard-coded</td><td><code>-XX:MaxRAMPercentage=75</code></td><td><code>10</code></td><td><span class="tg safe">🛡 safety</span></td></tr></tbody></table></div>
+
+<div class="cs">
+<div class="card"><h3><i>⚡</i>Free runtime wins (no code change)</h3><table><thead><tr><th>Win</th><th>How</th><th>Since</th></tr></thead><tbody>
+<tr><td>Compact strings (Latin-1 at 1 byte/char)</td><td>automatic</td><td>9</td></tr>
+<tr><td>Faster string concat (indy)</td><td>recompile</td><td>9</td></tr>
+<tr><td>G1 improvements, lower overhead</td><td>default GC</td><td>9 → 27</td></tr>
+<tr><td>Container-aware CPU/memory</td><td><code>-XX:MaxRAMPercentage</code></td><td>10</td></tr>
+<tr><td>Flight Recorder, open source</td><td><code>-XX:StartFlightRecording</code></td><td>11</td></tr>
+<tr><td>Helpful NullPointerExceptions</td><td>automatic</td><td>15</td></tr>
+<tr><td>Generational ZGC (&lt;1 ms pauses)</td><td><code>-XX:+UseZGC</code></td><td>21 / 23</td></tr>
+<tr><td>Virtual threads don't pin in synchronized</td><td>automatic</td><td>24</td></tr>
+<tr><td>AOT class loading &amp; linking cache</td><td><code>-XX:AOTCache</code></td><td>24 / 25</td></tr>
+<tr><td>Compact object headers (12 → 8 B)</td><td><code>-XX:+UseCompactObjectHeaders</code></td><td>25 (default 27)</td></tr>
+<tr><td>Generational Shenandoah</td><td><code>-XX:ShenandoahGCMode=generational</code></td><td>25</td></tr>
+</tbody></table></div>
+
+<div class="card"><h3><i>💥</i>Breaking changes to check</h3><table><thead><tr><th>Ver</th><th>Change</th></tr></thead><tbody>
+<tr><td>9</td><td>Module system; <code>_</code> no longer an identifier.</td></tr>
+<tr><td>11</td><td>Java EE modules removed (JAXB, JAX-WS, <code>javax.annotation</code>); Nashorn deprecated (removed 15).</td></tr>
+<tr><td>14</td><td>CMS GC removed.</td></tr>
+<tr><td>16/17</td><td>Strong encapsulation of JDK internals (<code>--illegal-access</code> gone).</td></tr>
+<tr><td>18</td><td>UTF-8 default charset; <code>finalize</code> deprecated for removal.</td></tr>
+<tr><td>20</td><td><code>Thread.stop/suspend</code> throw; <code>new URL()</code> deprecated.</td></tr>
+<tr><td>21</td><td>Warning when Java agents are loaded dynamically.</td></tr>
+<tr><td>24</td><td>Security Manager permanently disabled; JNI and <code>sun.misc.Unsafe</code> memory-access warnings.</td></tr>
+<tr><td>25</td><td>32-bit x86 port removed.</td></tr>
+<tr><td>26</td><td>Warnings for mutating <code>final</code> fields via reflection; Applet API removed.</td></tr>
+<tr><td>Boot 3</td><td><code>javax.*</code> → <code>jakarta.*</code> (Jakarta EE).</td></tr>
+</tbody></table></div>
+
+<div class="card"><h3><i>🧪</i>Preview / incubator: learn, don't ship</h3><ul>
+<li><b>Structured concurrency:</b> 5th preview in 25, 7th in 27.</li>
+<li><b>Primitive types in patterns:</b> still preview in 25–27.</li>
+<li><b>Stable values / lazy constants:</b> preview.</li>
+<li><b>PEM encodings:</b> preview.</li>
+<li><b>Vector API:</b> incubator (waiting on Valhalla).</li>
+<li><b>String templates:</b> withdrawn after 22; not coming back in that form.</li></ul>
+<p class="foot">Preview code needs <code>--enable-preview</code> at compile and run time and may break on the next release.</p></div>
+
+<div class="card"><h3><i>🎨</i>Real gain vs cosmetic</h3><table><thead><tr><th>Mostly cosmetic</th><th>Real change</th></tr></thead><tbody>
+<tr><td><code>var</code></td><td>Virtual threads (I/O throughput, memory)</td></tr>
+<tr><td><code>formatted()</code></td><td>Compact headers, generational ZGC, AOT cache</td></tr>
+<tr><td><code>_</code> unnamed vars</td><td>Sealed + exhaustive switch (bugs → compile errors)</td></tr>
+<tr><td>Markdown doc comments</td><td>Records (immutability, no equals drift)</td></tr>
+<tr><td>Module import, instance main</td><td><code>List.of</code>, <code>toList()</code> (immutability)</td></tr>
+<tr><td><code>Math.clamp</code>, <code>requireNonNullElse</code></td><td>ScopedValue (no leaks), <code>java.time</code> (thread-safe)</td></tr>
+</tbody></table><p class="foot">Records and pattern matching are <b>not</b> faster than hand-written code; they're safer.</p></div>
+</div>
+<p class="foot">Facts checked against OpenJDK JEPs and release notes as of December 2026. Performance figures are from the JEP authors' benchmarks; measure your own services before and after.</p>
+</section>
+<script>{
+const CH=['Start here','Data modelling','Pattern matching','Strings','Collections & streams','Concurrency','Modern APIs','Language conveniences','Runtime & JVM','Migration playbook'];
+const TAGS={perf:'⚡ Performance',mem:'🧠 Memory',start:'🚀 Startup',safe:'🛡 Safety',read:'📖 Readability',less:'✂ Less code',cos:'🎨 Cosmetic only',warn:'⚠ Behaviour change',prev:'🧪 Preview: not for prod'};
+const STEPS=[
+// ================= 0 START =================
+{ch:0,intro:1,title:'Why move, and to which version',why:"You already run on Java 17, but most of the code is written the Java 8 (and sometimes Java 5) way. An upgrade has two halves: the runtime, where you get free wins the moment you switch JDKs, and the code, where you adopt new idioms gradually. This guide covers both, in the order a team should tackle them.",items:[
+['Target: Java 25','LTS','The current long-term-support release (Sept 2025). Supported by Spring Boot 3.5 and 4.x. The recommended landing spot.'],
+['Java 21','LTS','The previous LTS: virtual threads, pattern matching for switch, sequenced collections. A fine stepping stone if one library blocks 25.'],
+['Java 26 / 27','6-month','Short-term releases (Mar / Sep 2026). Good for trying features early; don\'t standardise on them.'],
+['Runtime wins','no code change','GC, JIT, startup and memory improvements you get just by switching the JDK (chapter 9).'],
+['Code wins','gradual','Records, pattern matching, text blocks, virtual threads… adopted module by module, with OpenRewrite doing the mechanical part.'],
+['Honest verdicts','every step','Each step says whether the gain is performance, safety, readability, or only cosmetic.']]},
+{ch:0,title:'Where Java went while we wrote Java 8',since:'Java 8 → 27',viz:'timeline',vtitle:'Release timeline',
+ L:{tag:'Today',file:'what our code looks like',side:'old',code:['// Java 5 habits: generics, enhanced for, enums','for (Order o : orders) {','    if (o.getStatus() == Status.OPEN) total += o.getQty();','}','','// Java 8 habits: lambdas, streams, Optional','List<String> ids = orders.stream()','        .map(Order::getId)','        .collect(Collectors.toList());','','// Runtime: Java 17','// Code: almost nothing newer than Java 8']},
+ tags:['read'],gains:['Java ships every <b>6 months</b>; every 2 years one release is <b>LTS</b> (8, 11, 17, 21, 25).','We sit on a 2021 runtime with 2014-style code. Java 25 brings <b>11 years</b> of language, library and JVM work.','Everything from Java 9–17 that we never used still applies on 21/25: nothing expires, so this guide covers those too.']},
+{ch:0,title:'Three layers of an upgrade',since:'plan',viz:'layers',vtitle:'Effort vs gain',
+ L:{tag:'Plan',file:'upgrade in layers',side:'new',code:['# Layer 1: same code, new runtime (days)','mvn package -Dmaven.compiler.release=17   # still 17 bytecode','JAVA_HOME=/opt/jdk-25 java -jar app.jar   # run on 25','','# Layer 2: compile for 25 + mechanical rewrites (weeks)','mvn package -Dmaven.compiler.release=25','# OpenRewrite: UpgradeToJava25 (chapter 10)','','# Layer 3: redesign where it pays (ongoing)','#   virtual threads for I/O-heavy services','#   sealed types + pattern switch for event models','#   scoped values instead of ThreadLocal']},
+ tags:['perf','safe'],gains:['<b>Layer 1</b> gives GC, JIT, memory and startup gains with no code change: ship it first.','<b>Layer 2</b> is mostly automated and low-risk; review the diff, don\'t hand-edit 500 files.','<b>Layer 3</b> is where architecture changes (virtual threads, sealed hierarchies). Do it per service, behind load tests.']},
+// ================= 1 DATA =================
+{ch:1,title:'POJO → record',since:'Java 16 · final',
+ L:{tag:'Java 8',file:'Trade.java',code:['public final class Trade {','    private final String symbol;','    private final int qty;','    private final BigDecimal price;','','    public Trade(String symbol, int qty, BigDecimal price) {','        this.symbol = symbol; this.qty = qty; this.price = price;','    }','    public String getSymbol() { return symbol; }','    public int getQty() { return qty; }','    public BigDecimal getPrice() { return price; }','    @Override public boolean equals(Object o) { /* 8 lines */ }','    @Override public int hashCode() { return Objects.hash(symbol, qty, price); }','    @Override public String toString() { return "Trade[...]"; }','}']},
+ R:{tag:'Java 16+',file:'Trade.java',code:['public record Trade(String symbol, int qty, BigDecimal price) {}','','// usage','var t = new Trade("INFY", 10, new BigDecimal("1520.50"));','t.symbol();          // accessor is symbol(), not getSymbol()','t.equals(other);     // generated from all components','t.hashCode();','t.toString();        // Trade[symbol=INFY, qty=10, price=1520.50]']},
+ hlL:[1,2,3,8,11,12,13],hlR:[0,4],links:[[1,0],[8,4],[11,5],[13,7]],
+ tags:['less','safe','read'],gains:['~30 lines become 1, and equals/hashCode/toString can\'t drift out of sync when someone adds a field.','Immutable by design (final fields, no setters): safe to share across threads and to use as map keys.','<b>Performance: same as a hand-written final class.</b> Records are about correctness and less code, not speed.','Jackson (2.12+) and Spring Boot 3 bind records directly. <b>JPA entities must stay classes.</b> Watch for code expecting getX() names.']},
+{ch:1,title:'Validation in a record: compact constructor',since:'Java 16 · final',
+ L:{tag:'Java 8',file:'Trade.java',code:['public Trade(String symbol, int qty, BigDecimal price) {','    if (symbol == null || symbol.isEmpty())','        throw new IllegalArgumentException("symbol");','    if (qty <= 0) throw new IllegalArgumentException("qty");','    this.symbol = symbol.toUpperCase();','    this.qty = qty;','    this.price = Objects.requireNonNull(price);','}']},
+ R:{tag:'Java 16+',file:'Trade.java',code:['public record Trade(String symbol, int qty, BigDecimal price) {','    public Trade {                          // compact constructor','        if (symbol == null || symbol.isBlank())','            throw new IllegalArgumentException("symbol");','        if (qty <= 0) throw new IllegalArgumentException("qty");','        symbol = symbol.toUpperCase();      // normalise, then auto-assigned','        Objects.requireNonNull(price);','    }','    public BigDecimal notional() {','        return price.multiply(BigDecimal.valueOf(qty));','    }','    static Trade buy(String s, int q, BigDecimal p) { return new Trade(s, q, p); }','}']},
+ hlL:[1,4,5,6],hlR:[1,5,8,11],links:[[1,2],[4,5],[6,6]],
+ tags:['less','safe'],gains:['Validation lives in one place; the field assignments are generated after your checks run.','Records can still have methods, static factories and implement interfaces.','Every Trade object that exists is valid, so downstream code can stop re-checking.']},
+{ch:1,title:'Open class hierarchy → sealed interface + records',since:'Java 17 · final',
+ L:{tag:'Java 8',file:'OrderEvent.java',code:['public abstract class OrderEvent { }','','public class Placed    extends OrderEvent { /* fields, getters */ }','public class Filled    extends OrderEvent { /* fields, getters */ }','public class Cancelled extends OrderEvent { /* fields, getters */ }','','// Anyone, anywhere can add another subclass.','// Handlers rely on instanceof chains + a "default" branch.']},
+ R:{tag:'Java 17+',file:'OrderEvent.java',code:['public sealed interface OrderEvent','        permits Placed, Filled, Cancelled {}','','public record Placed(String id, int qty)                     implements OrderEvent {}','public record Filled(String id, int qty, BigDecimal px)      implements OrderEvent {}','public record Cancelled(String id, String reason)            implements OrderEvent {}','','// The compiler now knows the COMPLETE list of subtypes.']},
+ hlL:[0,6],hlR:[0,1,7],links:[[0,0],[2,3],[6,7]],
+ tags:['safe','read'],gains:['A closed set of types: perfect for Kafka event types, API results, order states.','Unlocks <b>exhaustive switch</b> with no default branch (next chapter): new types become compile errors, not production bugs.','No runtime cost or gain; it\'s a design tool.']},
+{ch:1,title:'switch statement → switch expression',since:'Java 14 · final',
+ L:{tag:'Java 8',file:'Labels.java',code:['String label;','switch (side) {','    case BUY:','        label = "Buy";','        break;','    case SELL:','        label = "Sell";','        break;','    default:','        throw new IllegalStateException();','}']},
+ R:{tag:'Java 14+',file:'Labels.java',code:['String label = switch (side) {','    case BUY  -> "Buy";','    case SELL -> "Sell";','};','// No break, no fall-through.','// All enum constants covered → no default needed.','// Add SHORT_SELL to the enum → this line stops compiling.']},
+ hlL:[1,4,8],hlR:[0,1,5,6],links:[[1,0],[4,4],[8,5]],
+ tags:['safe','less'],gains:['Removes the classic forgotten-<code>break</code> fall-through bug.','Returns a value, so the variable can be assigned once.','For enums (and sealed types) the compiler checks every case is handled.']},
+// ================= 2 PATTERNS =================
+{ch:2,title:'instanceof + cast → pattern matching',since:'Java 16 · final',
+ L:{tag:'Java 8',file:'Handler.java',code:['if (event instanceof Filled) {','    Filled f = (Filled) event;','    if (f.getQty() > 0) {','        book(f);','    }','}']},
+ R:{tag:'Java 16+',file:'Handler.java',code:['if (event instanceof Filled f && f.qty() > 0) {','    book(f);','}']},
+ hlL:[0,1,2],hlR:[0],links:[[0,0],[1,0],[2,0]],
+ tags:['less','read'],gains:['The type check, cast and variable become one expression; <code>f</code> only exists where it\'s valid.','<b>Same bytecode cost:</b> readability and fewer mistakes, not speed.']},
+{ch:2,title:'if/else type chain → switch with record patterns',since:'Java 21 · final',
+ L:{tag:'Java 8',file:'Describe.java',code:['String describe(OrderEvent e) {','    if (e instanceof Placed) {','        Placed p = (Placed) e;','        return "Placed " + p.getQty();','    } else if (e instanceof Filled) {','        Filled f = (Filled) e;','        return "Filled " + f.getQty() + " @ " + f.getPx();','    } else if (e instanceof Cancelled) {','        return "Cancelled: " + ((Cancelled) e).getReason();','    }','    throw new IllegalStateException("unknown " + e);','}']},
+ R:{tag:'Java 21+',file:'Describe.java',code:['String describe(OrderEvent e) {','    return switch (e) {','        case Placed(var id, var qty)        -> "Placed " + qty;','        case Filled(var id, var qty, var px) when qty > 0','                                            -> "Filled " + qty + " @ " + px;','        case Filled f                       -> "Empty fill " + f.id();','        case Cancelled(var id, var reason)  -> "Cancelled: " + reason;','    };  // exhaustive: no default, no exception','}']},
+ hlL:[1,4,7,10],hlR:[2,3,6,7],links:[[1,2],[4,3],[7,6],[10,7]],
+ tags:['safe','read','less'],gains:['<b>Record patterns</b> pull the fields out directly; <b>when</b> adds guards.','With a sealed type the compiler proves every case is handled, so the "unknown type" exception disappears.','Performance is comparable to the if-chain (it compiles to an optimised type switch). Adopt it for safety, not speed.']},
+{ch:2,title:'Exhaustiveness: bugs move to compile time',since:'Java 21 · final',viz:'exhaust',vtitle:'Add a type → every switch must handle it',
+ L:{tag:'Java 21+',file:'OrderEvent.java',side:'new',code:['public sealed interface OrderEvent','        permits Placed, Filled, Cancelled, Rejected {}   // ← new','','public record Rejected(String id, String why) implements OrderEvent {}','','// Every switch over OrderEvent without a Rejected case:','// error: the switch expression does not cover','//        all possible input values','','// Java 8 equivalent: compiles fine, then throws','// IllegalStateException in production at 02:14.']},
+ tags:['safe'],gains:['Adding a new event type gives a <b>compile error at every switch</b> that doesn\'t handle it. The IDE lists them all.','In Java 8 code the same change compiles and fails at runtime, often in the path nobody tested.','Avoid <code>default</code> in switches over sealed types: it hides exactly these errors.']},
+{ch:2,title:'Unused variables → _',since:'Java 22 · final',
+ L:{tag:'Java 21',file:'Misc.java',code:['case Placed(var id, var qty) -> "Placed " + qty;   // id unused','','try { parse(s); }','catch (NumberFormatException e) { return 0; }        // e unused','','for (Order o : orders) count++;                     // o unused']},
+ R:{tag:'Java 22+',file:'Misc.java',code:['case Placed(_, var qty) -> "Placed " + qty;','','try { parse(s); }','catch (NumberFormatException _) { return 0; }','','for (Order _ : orders) count++;']},
+ hlL:[0,3,5],hlR:[0,3,5],links:[[0,0],[3,3],[5,5]],
+ tags:['cos','read'],gains:['<b>Cosmetic:</b> no runtime effect at all.','It says "deliberately unused" to readers and silences linter warnings.']},
+// ================= 3 STRINGS =================
+{ch:3,title:'Concatenated SQL / JSON → text blocks',since:'Java 15 · final',
+ L:{tag:'Java 8',file:'Queries.java',code:['String sql = "SELECT o.id, o.symbol, o.qty\\n" +','             "FROM orders o\\n" +','             "WHERE o.account_id = ?\\n" +','             "  AND o.status = \'OPEN\'\\n" +','             "ORDER BY o.created_at DESC";','','String json = "{\\"symbol\\":\\"" + sym + "\\",\\"qty\\":" + qty + "}";']},
+ R:{tag:'Java 15+',file:'Queries.java',code:['String sql = """','    SELECT o.id, o.symbol, o.qty','    FROM orders o','    WHERE o.account_id = ?','      AND o.status = \'OPEN\'','    ORDER BY o.created_at DESC','    """;','','String json = """','    {"symbol":"%s","qty":%d}""".formatted(sym, qty);']},
+ hlL:[0,6],hlR:[0,8,9],links:[[0,0],[4,5],[6,8]],
+ tags:['read','less'],gains:['Paste SQL or JSON straight from your DB tool or Postman: no escapes, no <code>\\n</code>.','Common indentation is stripped automatically.','<b>Zero runtime cost:</b> it compiles to the same constant string.','String templates (previewed in 21–22) were <b>withdrawn</b>; don\'t wait for them.']},
+{ch:3,title:'commons-lang habits → String API',since:'Java 11 · final',
+ L:{tag:'Java 8',file:'Text.java',code:['if (s == null || s.trim().isEmpty()) { ... }','String line  = StringUtils.repeat("-", 40);','String clean = s.trim();                 // ASCII whitespace only','String[] rows = text.split("\\\\r?\\\\n");   // regex per call','String msg = String.format("%s x %d", sym, qty);']},
+ R:{tag:'Java 11+',file:'Text.java',code:['if (s == null || s.isBlank()) { ... }','String line  = "-".repeat(40);','String clean = s.strip();                // Unicode-aware','Stream<String> rows = text.lines();      // lazy, no regex','String msg = "%s x %d".formatted(sym, qty);   // Java 15']},
+ hlL:[0,1,2,3,4],hlR:[0,1,2,3,4],links:[[0,0],[1,1],[2,2],[3,3],[4,4]],
+ tags:['less','perf'],gains:['Drops a commons-lang dependency for the basics.','<code>lines()</code> is lazy and skips the regex engine: less garbage on large text.','<code>formatted()</code> is <b>cosmetic</b>: the same Formatter runs underneath.']},
+{ch:3,title:'Manual StringBuilder → plain +',since:'Java 9 · runtime',
+ L:{tag:'Java 5 habit',file:'Keys.java',code:['// "performance" habit from the Java 5 days','String key = new StringBuilder()','        .append(account).append(\':\')','        .append(symbol).append(\':\')','        .append(side).toString();']},
+ R:{tag:'Java 9+',file:'Keys.java',code:['String key = account + ":" + symbol + ":" + side;','// javac emits invokedynamic (StringConcatFactory);','// the JVM builds an exact-size, single-copy result.','','// Still use StringBuilder when building IN A LOOP:','var sb = new StringBuilder();','for (var o : orders) sb.append(o.id()).append(\',\');']},
+ hlL:[1],hlR:[0,1,4],links:[[1,0],[0,1]],
+ tags:['perf','read'],gains:['Since Java 9, <code>a + b + c</code> compiles to an optimised strategy chosen at runtime, usually as fast as a hand-written builder, often faster.','Bonus, no code needed: <b>compact strings</b> (Java 9) store Latin-1 text at 1 byte per character, roughly halving memory for most of our strings.','Keep StringBuilder for loops, where repeated + would copy on every iteration.']},
+{ch:3,title:'Platform charset → UTF-8 by default',since:'Java 18 · behaviour change',
+ L:{tag:'≤ Java 17',file:'Csv.java',code:['// Uses the PLATFORM default charset:','// UTF-8 on Linux servers, but often windows-1252 on Windows laptops','Reader r = new FileReader("trades.csv");','byte[] b = text.getBytes();','String s = new String(bytes);']},
+ R:{tag:'Java 18+',file:'Csv.java',code:['// Default is now UTF-8 everywhere (JEP 400)','Reader r = new FileReader("trades.csv");                 // UTF-8','','// Be explicit anyway; it documents intent:','Reader r2 = Files.newBufferedReader(path, StandardCharsets.UTF_8);','byte[] b  = text.getBytes(StandardCharsets.UTF_8);','','// Need the old behaviour temporarily?  -Dfile.encoding=COMPAT']},
+ hlL:[1,2],hlR:[0,1,7],links:[[0,0],[2,1],[3,5]],
+ tags:['warn','safe'],gains:['Same results on Windows dev machines and Linux servers: no more "works on my machine" with ₹ or accented names.','<b>Check:</b> legacy files written in windows-1252 by older tools may now decode wrongly; read them with an explicit charset.','Console output is separate (<code>stdout.encoding</code>).']},
+// ================= 4 COLLECTIONS =================
+{ch:4,title:'Unmodifiable wrappers → List.of / Map.of',since:'Java 9–10 · final',
+ L:{tag:'Java 8',file:'Config.java',code:['List<String> sides = Collections.unmodifiableList(','        Arrays.asList("BUY", "SELL"));','Map<String, Integer> decimals = new HashMap<>();','decimals.put("INR", 2);','decimals.put("JPY", 0);','decimals = Collections.unmodifiableMap(decimals);','Set<String> exch = new HashSet<>(Arrays.asList("NSE", "BSE"));']},
+ R:{tag:'Java 9+',file:'Config.java',code:['List<String> sides = List.of("BUY", "SELL");','Map<String, Integer> decimals = Map.of("INR", 2, "JPY", 0);','Set<String> exch = Set.of("NSE", "BSE");','','List<Order> snapshot = List.copyOf(incoming);   // Java 10','','// ⚠ nulls rejected; Map.of/Set.of iteration order is unspecified']},
+ hlL:[0,2,6],hlR:[0,1,2,4],links:[[0,0],[2,1],[6,2]],
+ tags:['safe','mem','less'],gains:['Truly immutable: <code>add()</code> throws instead of silently changing shared config.','Compact internal classes use <b>less memory</b> than an ArrayList/HashMap plus a wrapper.','Nulls fail fast. Don\'t rely on the iteration order of Map.of/Set.of.']},
+{ch:4,title:'collect(Collectors.toList()) → toList()',since:'Java 16 · final',
+ L:{tag:'Java 8',file:'Ids.java',code:['List<String> ids = orders.stream()','        .filter(o -> o.qty() > 0)','        .map(Order::id)','        .collect(Collectors.toList());','','ids.add("extra");        // works: it\'s an ArrayList']},
+ R:{tag:'Java 16+',file:'Ids.java',code:['List<String> ids = orders.stream()','        .filter(o -> o.qty() > 0)','        .map(Order::id)','        .toList();               // unmodifiable','','ids.add("extra");        // ⚠ UnsupportedOperationException']},
+ hlL:[3,5],hlR:[3,5],links:[[3,3],[5,5]],
+ tags:['less','warn'],gains:['Shorter, and the result is unmodifiable (safer to return from APIs).','<b>Migration trap:</b> if code later mutates the list, keep <code>Collectors.toList()</code> or wrap with <code>new ArrayList&lt;&gt;(…)</code>. OpenRewrite only converts safe cases.','Small efficiency gain (exact sizing); not a reason on its own.']},
+{ch:4,title:'get(size()-1) → sequenced collections',since:'Java 21 · final',
+ L:{tag:'Java 8',file:'Book.java',code:['Order first  = list.get(0);','Order last   = list.get(list.size() - 1);','Order newest = deque.peekLast();','Map.Entry<String, Px> firstE = linkedMap.entrySet().iterator().next();','List<Order> rev = new ArrayList<>(list);','Collections.reverse(rev);                 // full copy']},
+ R:{tag:'Java 21+',file:'Book.java',code:['Order first  = list.getFirst();','Order last   = list.getLast();','Order newest = deque.getLast();','var firstE   = linkedMap.firstEntry();','List<Order> rev = list.reversed();        // a VIEW, no copy','','linkedSet.addFirst(x);  linkedMap.pollLastEntry();']},
+ hlL:[0,1,3,4],hlR:[0,1,3,4],links:[[0,0],[1,1],[3,3],[4,4]],
+ tags:['read','perf'],gains:['One API across List, Deque, LinkedHashSet, LinkedHashMap and TreeSet/TreeMap.','<code>reversed()</code> is a live view: O(1) with no copy, versus copying the whole list.','On an empty list, getFirst() throws NoSuchElementException (not IndexOutOfBounds).']},
+{ch:4,title:'Batching loops → stream gatherers',since:'Java 24 · final',viz:'gather',vtitle:'windowFixed(3) and windowSliding(3)',
+ L:{tag:'Java 24+',file:'Batches.java',side:'new',code:['// Java 8: batch for Kafka/DB in groups of 100 → manual loop','List<List<Order>> batches = new ArrayList<>();','List<Order> cur = new ArrayList<>();','for (Order o : orders) { cur.add(o);','    if (cur.size() == 100) { batches.add(cur); cur = new ArrayList<>(); } }','if (!cur.isEmpty()) batches.add(cur);','','// Java 24+','orders.stream().gather(Gatherers.windowFixed(100))','      .forEach(producer::sendBatch);','prices.stream().gather(Gatherers.windowSliding(5))','      .map(Stats::average)            // moving average','      .toList();','ids.stream().gather(Gatherers.mapConcurrent(20, client::fetch))   // ≤20 in flight']},
+ tags:['less','read'],gains:['Built-in gatherers: <b>windowFixed</b> (batches), <b>windowSliding</b> (moving windows), <b>fold</b>, <b>scan</b>, <b>mapConcurrent</b>.','<code>mapConcurrent</code> runs calls on virtual threads with a concurrency cap, replacing a hand-built thread pool.','You can write your own Gatherer for stateful steps (dedupe by key, rate limit) that used to force a loop.']},
+{ch:4,title:'Optional: get() traps → fluent API',since:'Java 9–11 · final',
+ L:{tag:'Java 8',file:'Lookup.java',code:['Optional<Order> o = repo.find(id);','if (o.isPresent()) {','    process(o.get());','} else {','    log.warn("missing {}", id);','}','Order ord = o.orElseThrow(() -> new NoSuchElementException());','if (!o.isPresent()) { ... }']},
+ R:{tag:'Java 9–11',file:'Lookup.java',code:['repo.find(id).ifPresentOrElse(','        this::process,','        () -> log.warn("missing {}", id));      // Java 9','Order ord = repo.find(id).orElseThrow();          // Java 10','if (repo.find(id).isEmpty()) { ... }              // Java 11','repo.find(id).or(() -> archive.find(id));         // Java 9','List<Order> all = ids.stream().map(repo::find)','        .flatMap(Optional::stream).toList();      // Java 9']},
+ hlL:[1,6,7],hlR:[0,3,4],links:[[1,0],[6,3],[7,4]],
+ tags:['read','cos'],gains:['Mostly <b>cosmetic</b>, but it removes the <code>get()</code>-without-check trap.','<code>Optional::stream</code> cleanly drops empties when mapping lookups.']},
+// ================= 5 CONCURRENCY =================
+{ch:5,intro:1,title:'Concurrency: the big architectural change',why:"This chapter changes architecture, not just syntax. API and Kafka services spend most of their time waiting on databases, brokers and other services. Virtual threads let ordinary blocking code scale the way only reactive code could before.",items:[
+['Platform thread','classic','A wrapper over an OS thread: about 1 MB of stack reserved, expensive to create, so we pool a few hundred.'],
+['Virtual thread','Java 21','A lightweight thread managed by the JVM. Millions are possible. When it blocks on I/O it unmounts and frees its carrier.'],
+['Carrier thread','Java 21','The platform thread a virtual thread runs on: a small pool, about one per CPU core.'],
+['Pinning','fixed in 24','When a virtual thread can\'t unmount. Java 21 pinned inside synchronized; Java 24+ no longer does.'],
+['Scoped value','Java 25','An immutable, scope-bound replacement for many ThreadLocal uses; cheap to share with child threads.'],
+['Structured concurrency','preview','Treat a group of subtasks as one unit that fails or cancels together. Still a preview in 25–27.']]},
+{ch:5,title:'Fixed thread pool → virtual threads',since:'Java 21 · final',viz:'vt',vtitle:'Same load: 6 OS threads vs virtual threads on 3 carriers',
+ L:{tag:'Java 21+',file:'Server.java',side:'new',code:['// Java 8/17: a bounded pool of OS threads','ExecutorService pool = Executors.newFixedThreadPool(200);','// 200 requests waiting on DB/HTTP = pool exhausted, the rest queue','','// Java 21+: one cheap virtual thread per task','try (var exec = Executors.newVirtualThreadPerTaskExecutor()) {','    for (var req : requests)','        exec.submit(() -> handle(req));   // blocking I/O is fine','}   // close() waits for all tasks (AutoCloseable since 19)','','# Spring Boot 3.2+: Tomcat, @Async, schedulers','spring.threads.virtual.enabled=true']},
+ tags:['perf','mem'],gains:['For <b>I/O-bound</b> work, throughput rises because a waiting request no longer holds an OS thread.','Memory: virtual-thread stacks live on the heap and grow as needed (KBs), versus about 1 MB reserved per platform thread.','<b>Not faster for CPU-bound work.</b> Never pool virtual threads; limit load on a database with a Semaphore or the connection pool, not thread count.']},
+{ch:5,title:'synchronized no longer pins (upgrade, don\'t rewrite)',since:'Java 24 · runtime',viz:'pin',vtitle:'Blocking inside synchronized: Java 21 vs Java 24+',
+ L:{tag:'Java 21 → 25',file:'Cache.java',side:'new',code:['// Java 21: blocking inside synchronized PINS the carrier','synchronized (lock) {','    db.query(sql);      // carrier stuck while waiting','}','','// Java 21 workaround: rewrite to ReentrantLock','lock.lock();','try { db.query(sql); } finally { lock.unlock(); }','','// Java 24+ (JEP 491): synchronized no longer pins','// → target 25 instead of rewriting every synchronized block','// (remaining pinning: native/JNI frames)']},
+ tags:['perf','safe'],gains:['On Java 21, libraries full of <code>synchronized</code> could stall virtual-thread apps under load.','Java 24 lets virtual threads <b>unmount inside synchronized and Object.wait()</b>, so the old rewrite advice no longer applies.','A strong reason to land on <b>25, not 21</b>, if you plan to use virtual threads.']},
+{ch:5,title:'CompletableFuture chains → plain blocking code',since:'Java 21 · final',
+ L:{tag:'Java 8',file:'MarginService.java',code:['CompletableFuture<Margin> f =','    CompletableFuture.supplyAsync(() -> positions.load(acct), pool)','      .thenCombine(','          CompletableFuture.supplyAsync(() -> prices.load(acct), pool),','          (pos, px) -> calc.margin(pos, px))','      .exceptionally(ex -> Margin.UNKNOWN);','Margin m = f.join();']},
+ R:{tag:'Java 21+',file:'MarginService.java',code:['// running on a virtual-thread executor','Future<Positions> pos = exec.submit(() -> positions.load(acct));','Future<Prices>    px  = exec.submit(() -> prices.load(acct));','Margin m;','try {','    m = calc.margin(pos.get(), px.get());   // blocking is fine','} catch (ExecutionException | InterruptedException ex) {','    m = Margin.UNKNOWN;','}','// readable stack traces; the debugger steps line by line']},
+ hlL:[1,3,4,5],hlR:[1,2,5,6],links:[[1,1],[3,2],[4,5],[5,6]],
+ tags:['read','safe'],gains:['Same parallelism with ordinary code: try/catch, loops, and stack traces that make sense.','Profilers and Datadog traces show real call paths instead of a pool of lambdas.','Performance is similar; the win is maintainability. Reactive stacks (WebFlux) are no longer needed just to handle I/O at scale.']},
+{ch:5,title:'ThreadLocal → ScopedValue',since:'Java 25 · final',viz:'scoped',vtitle:'Lifetime of the value',
+ L:{tag:'Java 25',file:'RequestContext.java',side:'new',code:['// Java 8: ThreadLocal','static final ThreadLocal<String> ACCOUNT = new ThreadLocal<>();','ACCOUNT.set(acctId);','try { service.handle(req); }    // any code can call set() again','finally { ACCOUNT.remove(); }   // forget this → leaks into the next request','','// Java 25: ScopedValue','static final ScopedValue<String> ACCOUNT = ScopedValue.newInstance();','ScopedValue.where(ACCOUNT, acctId)','           .run(() -> service.handle(req));   // bound only inside run()','// deep inside the call:  ACCOUNT.get()']},
+ tags:['safe','mem','perf'],gains:['Immutable and automatically unbound when <code>run()</code> returns: no <code>remove()</code> to forget, no leaks between pooled requests.','With millions of virtual threads, ThreadLocal copies cost memory; scoped values are shared cheaply with child tasks.','Logging MDC still uses ThreadLocal; keep it. Use ScopedValue for your own request context.']},
+{ch:5,title:'Manual fan-out → structured concurrency',since:'Preview in 25–27',prev:1,
+ L:{tag:'Java 8',file:'Quote.java',code:['Future<Positions> pos = pool.submit(() -> positions.load(acct));','Future<Prices>    px  = pool.submit(() -> prices.load(acct));','try {','    return calc.margin(pos.get(), px.get());','} catch (ExecutionException e) {','    pos.cancel(true); px.cancel(true);   // easy to forget','    throw e;','}']},
+ R:{tag:'Java 25 preview',file:'Quote.java',code:['// --enable-preview  (API still changing: 7th preview in 27)','try (var scope = StructuredTaskScope.open()) {','    var pos = scope.fork(() -> positions.load(acct));','    var px  = scope.fork(() -> prices.load(acct));','    scope.join();                 // one fails → the other is cancelled','    return calc.margin(pos.get(), px.get());','}   // no thread can outlive this block']},
+ hlL:[0,5],hlR:[1,4,6],links:[[0,2],[5,4]],
+ tags:['prev','safe'],gains:['Subtasks succeed or fail <b>as a unit</b>; leaked threads and forgotten cancels disappear.','<b>Don\'t use it in production code yet:</b> it needs <code>--enable-preview</code> and the API has changed between releases. Learn it; adopt it when it\'s final.']},
+// ================= 6 APIS =================
+{ch:6,title:'Date / Calendar / SimpleDateFormat → java.time',since:'Java 8 · final',
+ L:{tag:'Java 5',file:'Dates.java',code:['SimpleDateFormat fmt = new SimpleDateFormat("dd-MM-yyyy HH:mm"); // NOT thread-safe','Date now = new Date();','Calendar c = Calendar.getInstance();','c.setTime(now);','c.add(Calendar.DAY_OF_MONTH, 1);     // months are 0-based in Calendar!','String s = fmt.format(c.getTime());']},
+ R:{tag:'Java 8+',file:'Dates.java',code:['static final DateTimeFormatter FMT =','        DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");   // immutable, thread-safe','ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"));','String s = now.plusDays(1).format(FMT);','LocalDate expiry = LocalDate.of(2026, 12, 31);        // 1-based months','Duration took = Duration.between(start, Instant.now());']},
+ hlL:[0,4],hlR:[0,1,2,4],links:[[0,0],[1,2],[4,4]],
+ tags:['safe','read'],gains:['A shared SimpleDateFormat is a classic production bug (corrupted dates under load); DateTimeFormatter is immutable.','Explicit time zones matter for IST vs US-market timestamps.','It\'s "only" Java 8, but many codebases still use Date. JDBC maps LocalDate/Instant directly.']},
+{ch:6,title:'HttpURLConnection → HttpClient',since:'Java 11 · final',
+ L:{tag:'Java 5',file:'PriceClient.java',code:['HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();','con.setRequestMethod("GET");','con.setRequestProperty("Accept", "application/json");','con.setConnectTimeout(2000);','try (BufferedReader in = new BufferedReader(','        new InputStreamReader(con.getInputStream()))) {','    StringBuilder sb = new StringBuilder(); String line;','    while ((line = in.readLine()) != null) sb.append(line);','    body = sb.toString();','}']},
+ R:{tag:'Java 11+',file:'PriceClient.java',code:['static final HttpClient HTTP = HttpClient.newBuilder()','        .connectTimeout(Duration.ofSeconds(2)).build();   // reuse it','','var req = HttpRequest.newBuilder(URI.create(url))','        .header("Accept", "application/json").GET().build();','String body = HTTP.send(req, HttpResponse.BodyHandlers.ofString()).body();','','// async: HTTP.sendAsync(req, ...)','// HTTP/2 by default; HTTP/3 opt-in (Java 26)']},
+ hlL:[0,4,7],hlR:[0,3,5],links:[[0,3],[3,0],[7,5]],
+ tags:['perf','less'],gains:['HTTP/2 with connection reuse and multiplexing; no extra dependency.','Blocking <code>send()</code> is ideal on virtual threads. In Spring, RestClient can use it as its engine.','<code>new URL(String)</code> is deprecated since Java 20: use <code>URI.create(url).toURL()</code>.']},
+{ch:6,title:'Reader loops → Files API',since:'Java 7–11 · final',
+ L:{tag:'Java 5',file:'Loader.java',code:['BufferedReader br = null;','try {','    br = new BufferedReader(new FileReader(file));','    String line;','    while ((line = br.readLine()) != null) process(line);','} finally {','    if (br != null) br.close();','}']},
+ R:{tag:'Java 7–11',file:'Loader.java',code:['String all = Files.readString(path);                // Java 11','','try (Stream<String> lines = Files.lines(path)) {    // lazy','    lines.forEach(this::process);','}','Files.writeString(out, report);                     // Java 11','Path p = Path.of("data", "trades.csv");             // Java 11']},
+ hlL:[0,4,6],hlR:[0,2,5],links:[[2,2],[4,3],[6,2]],
+ tags:['less','safe'],gains:['try-with-resources means no leaked file handles; the Files methods default to UTF-8.','Pure convenience otherwise, but it removes a lot of boilerplate.']},
+{ch:6,title:'Mystery NPEs → helpful NullPointerExceptions',since:'Java 14 · default since 15',
+ L:{tag:'Java 8 output',file:'production log',code:['Exception in thread "main" java.lang.NullPointerException','    at c.f.margin.Calc.margin(Calc.java:42)','','// line 42:','return acct.getPolicy().getHouseRate().multiply(exposure);','// which of the three was null? add logs, redeploy, wait…']},
+ R:{tag:'Java 15+ output',file:'production log',code:['java.lang.NullPointerException: Cannot invoke','  "java.math.BigDecimal.multiply(java.math.BigDecimal)" because','  the return value of "c.f.margin.Policy.getHouseRate()" is null','    at c.f.margin.Calc.margin(Calc.java:42)','','// No code change: you get this just by running on 15+']},
+ hlL:[0,5],hlR:[0,1,2],links:[[0,0],[5,2]],
+ tags:['safe'],gains:['The JVM names exactly which reference was null.','<b>Free with the runtime upgrade</b>, and it saves hours in incident triage.']},
+{ch:6,title:'Small API gems (and dependencies you can drop)',since:'Java 9–21',
+ L:{tag:'Java 8',file:'Utils.java',code:['String hex = DatatypeConverter.printHexBinary(bytes); // JAXB: removed in 11!','String name = (n != null) ? n : "UNKNOWN";','int pct = Math.max(0, Math.min(100, raw));','Random r = new Random();','Process p = Runtime.getRuntime().exec("..."); // no PID access']},
+ R:{tag:'Java 9–21',file:'Utils.java',code:['String hex = HexFormat.of().formatHex(bytes);              // Java 17','String name = Objects.requireNonNullElse(n, "UNKNOWN");    // Java 9','int pct = Math.clamp(raw, 0, 100);                         // Java 21','RandomGenerator r = RandomGenerator.of("L64X128MixRandom"); // Java 17','long pid = ProcessHandle.current().pid();                  // Java 9']},
+ hlL:[0,1,2,3,4],hlR:[0,1,2,3,4],links:[[0,0],[1,1],[2,2],[3,3],[4,4]],
+ tags:['less','cos'],gains:['Mostly <b>cosmetic</b> convenience, except <code>DatatypeConverter</code>: JAXB left the JDK in Java 11, so that line won\'t compile.','RandomGenerator lets you choose better-quality, splittable algorithms; useful for simulations and back-tests.']},
+// ================= 7 LANGUAGE =================
+{ch:7,title:'Explicit types → var',since:'Java 10 · final',
+ L:{tag:'Java 8',file:'Report.java',code:['Map<String, List<Order>> bySymbol = new HashMap<String, List<Order>>();','for (Map.Entry<String, List<Order>> e : bySymbol.entrySet()) { ... }','BufferedReader reader = Files.newBufferedReader(path);']},
+ R:{tag:'Java 10+',file:'Report.java',code:['var bySymbol = new HashMap<String, List<Order>>();','for (var e : bySymbol.entrySet()) { ... }','var reader = Files.newBufferedReader(path);','','// ✗ avoid when the type isn\'t obvious from the line:','var x = service.process(data);      // what is x?']},
+ hlL:[0,1,2],hlR:[0,1,2,5],links:[[0,0],[1,1],[2,2]],
+ tags:['cos','read'],gains:['<b>Purely cosmetic:</b> compile-time inference, identical bytecode.','Agree a team rule: use var when the right-hand side shows the type; spell it out otherwise.']},
+{ch:7,title:'Static-helper tricks → statements before super()',since:'Java 25 · final',
+ L:{tag:'Java 8–24',file:'SecureOrder.java',code:['public class SecureOrder extends Order {','    public SecureOrder(String id, int qty) {','        super(validate(id), qty);         // trick: static helper','    }','    private static String validate(String id) {','        if (id == null || id.isBlank()) throw new IllegalArgumentException();','        return id;','    }','}']},
+ R:{tag:'Java 25',file:'SecureOrder.java',code:['public class SecureOrder extends Order {','    public SecureOrder(String id, int qty) {','        if (id == null || id.isBlank())     // statements BEFORE super()','            throw new IllegalArgumentException();','        super(id, qty);','    }','}']},
+ hlL:[2,4],hlR:[2,4],links:[[2,4],[5,2]],
+ tags:['read','safe'],gains:['Validate arguments before the parent constructor runs; you still can\'t touch <code>this</code> before super().','Small but removes awkward helper methods. No runtime effect.']},
+{ch:7,title:'Grab bag of conveniences',since:'Java 9–25',
+ L:{tag:'Before',file:'Misc.java',code:['Connection c = ds.getConnection();','try (Connection c2 = c) { ... }       // needed a new variable','','import java.util.List; import java.util.Map; import java.util.stream.*; …','','public class Tool {','    public static void main(String[] args) { System.out.println("hi"); }','}','','/** Returns the <b>margin</b> for {@code acct}. */']},
+ R:{tag:'Java 9–25',file:'Misc.java',code:['Connection c = ds.getConnection();','try (c) { ... }                        // Java 9','','import module java.base;               // Java 25: every java.base package','','void main() {                          // Java 25: compact source file','    IO.println("hi");','}','','/// Returns the **margin** for `acct`.   // Java 23: Markdown doc comments']},
+ hlL:[1,3,6,9],hlR:[1,3,5,9],links:[[1,1],[3,3],[6,5],[9,9]],
+ tags:['cos','less'],gains:['All <b>compile-time conveniences</b>: no runtime change.','Compact source files plus <code>java Tool.java</code> (single-file in 11, multi-file in 22) make ops scripts in Java easy, with no build needed.','Module imports are handy in scripts; keep explicit imports in production code.']},
+// ================= 8 RUNTIME =================
+{ch:8,intro:1,title:'Runtime & JVM: wins with zero code changes',why:"Everything in this chapter needs no code changes. Switch the JDK, optionally add a flag, and measure with GC logs, JFR or Datadog before and after.",items:[
+['G1 (default GC)','Java 9+','Steady improvements every release: shorter pauses, less memory overhead, better throughput.'],
+['Generational ZGC','21; default mode 23','Sub-millisecond pauses whatever the heap size. One flag away.'],
+['Compact object headers','flag in 25; default 27','12-byte object headers shrink to 8 bytes: less heap, fewer GCs.'],
+['AOT cache','Java 24–26','Cache loaded and linked classes from a training run, for faster startup.'],
+['Diagnostics','Java 11–15','Helpful NPEs, open-source JFR, unified GC logging.'],
+['Containers','8u191 / 10+','The JVM respects pod CPU and memory limits; size the heap as a percentage.']]},
+{ch:8,title:'GC flags: 2014 vs 2026',since:'Java 9–23',viz:'gc',vtitle:'GC pause times (illustrative)',
+ L:{tag:'Flags',file:'JAVA_OPTS',side:'new',code:['# Java 8-era flags (several are REMOVED: the JVM won\'t start)','-XX:+UseConcMarkSweepGC        # CMS removed in Java 14','-XX:+UseParNewGC               # removed in Java 10','-XX:+PrintGCDetails            # replaced by unified logging','','# Java 21 / 25 choices','-XX:+UseG1GC                   # default: balanced','-XX:MaxGCPauseMillis=100       # G1 pause goal (default 200)','-XX:+UseZGC                    # low latency; generational by default since 23','                               # (on 21 add -XX:+ZGenerational)','-Xlog:gc*:file=gc.log:time,uptime   # unified logging (Java 9)']},
+ tags:['perf'],gains:['<b>Delete CMS/ParNew flags before upgrading</b>, or the JVM refuses to start.','<b>G1</b> is a good default. <b>Generational ZGC</b> keeps pauses under a millisecond regardless of heap size, for latency-sensitive APIs, at some extra CPU and memory.','Measure: compare p99 latency and GC time before and after, per service.']},
+{ch:8,title:'Compact object headers',since:'Java 25 flag · default in 27',viz:'header',vtitle:'Bytes per object',
+ L:{tag:'Flags',file:'JAVA_OPTS',side:'new',code:['# Java 25: opt in','java -XX:+UseCompactObjectHeaders -jar app.jar','','# Java 27: ON by default (JEP 534)','#   opt out: -XX:-UseCompactObjectHeaders','','record Position(int qty, long notional, String symbol) {}','// classic header: 12 B + fields 16 B = 28 → padded to 32 B','// compact header:  8 B + fields 16 B = 24 B','// 10 million positions: ~320 MB → ~240 MB']},
+ tags:['mem','perf'],gains:['Every object\'s header shrinks from 12 to 8 bytes. With many small objects (records, DTOs, map entries) that\'s a big share of the heap.','The JEP reports SPECjbb2015 using <b>22% less heap and 8% less CPU</b>, with 15% fewer GCs in another setup.','<b>On 25 it\'s one flag:</b> try it in a performance environment first.']},
+{ch:8,title:'Startup: AOT cache (Project Leyden)',since:'Java 24–26',viz:'aot',vtitle:'Startup timeline',
+ L:{tag:'Commands',file:'startup',side:'new',code:['# Java 25 (JEP 514): one training run creates the cache','java -XX:AOTCacheOutput=app.aot -jar orders-api.jar','#   …exercise the app, then stop it','','# every later start uses the cache','java -XX:AOTCache=app.aot -jar orders-api.jar','','# Java 24 needed two steps (AOTMode=record, then create)','# Java 25: also stores method profiles → faster warm-up (JEP 515)','# Java 26: works with any GC, including ZGC (JEP 516)']},
+ tags:['start'],gains:['Classes are loaded and linked once in a training run and reused on every start. The JDK team measured Spring PetClinic starting <b>41% faster</b>.','Faster startup means quicker scale-out and rollouts in Kubernetes.','The cache must match the JDK and classpath; build it in CI with the same image.']},
+{ch:8,title:'Fixed heaps & no profiling → container-aware + JFR',since:'Java 10–11',
+ L:{tag:'Java 8 habits',file:'JAVA_OPTS',code:['# heap hard-coded per environment','java -Xms2g -Xmx2g -jar app.jar','# old JVMs ignored container CPU/memory limits','','# profiling: attach a commercial profiler, or nothing']},
+ R:{tag:'Java 11+',file:'JAVA_OPTS',code:['# size the heap relative to the pod\'s memory limit','java -XX:MaxRAMPercentage=75 -jar app.jar','','# always-on, low-overhead flight recorder (open source since 11)','java -XX:StartFlightRecording:filename=app.jfr,maxsize=250m -jar app.jar','jcmd <pid> JFR.dump filename=now.jfr','','# Java 25: JFR CPU-time profiling on Linux (experimental)']},
+ hlL:[1,4],hlR:[1,4,5],links:[[1,1],[4,4]],
+ tags:['perf','safe'],gains:['One image works for every pod size: the heap follows the limit instead of risking OOM kills.','JFR records allocations, locks, GC and hot methods in production at low overhead; open the file in JDK Mission Control.']},
+// ================= 9 MIGRATION =================
+{ch:9,intro:1,title:'Migration playbook',why:"Do it in small, reversible steps. Most of the risk is in dependencies and build tooling, not in your own code.",items:[
+['1 · Inventory','day 1','jdeps for internal APIs, jdeprscan for deprecated ones, a dependency report.'],
+['2 · Toolchain','day 1–2','Maven/Gradle versions, compiler/surefire/JaCoCo plugins, CI images.'],
+['3 · Dependencies','week 1','Spring Boot 3.5+/4, Lombok, Mockito/ByteBuddy, Jackson, Hibernate, and Java agents (Datadog) at JDK-25-capable versions.'],
+['4 · Run on 25','week 1','Old bytecode on the new runtime. Fix flags, --add-opens and warnings.'],
+['5 · Compile for 25','week 2','--release 25; fix removals (javax, JAXB, Security Manager).'],
+['6 · Modernise','ongoing','OpenRewrite UpgradeToJava25, reviewed PRs, then the redesigns.']]},
+{ch:9,title:'Inventory and automated rewrite',since:'tools',viz:'road',vtitle:'Roadmap',
+ L:{tag:'Commands',file:'migrate.sh',side:'new',code:['# 1 Inventory: JDK-internal and deprecated APIs in use','jdeps --jdk-internals --multi-release 25 -cp \'lib/*\' app.jar','jdeprscan --release 25 --class-path \'lib/*\' app.jar','','# 2 Build: compile for 25 (pom.xml)','<maven.compiler.release>25</maven.compiler.release>','','# 3 Automated rewrite (OpenRewrite)','mvn -U org.openrewrite.maven:rewrite-maven-plugin:run \\','  -Drewrite.recipeArtifactCoordinates=org.openrewrite.recipe:rewrite-migrate-java:RELEASE \\','  -Drewrite.activeRecipes=org.openrewrite.java.migrate.UpgradeToJava25']},
+ tags:['safe','less'],gains:['<b>jdeps</b> lists use of JDK internals (sun.*, com.sun.*) that break under strong encapsulation; <b>jdeprscan</b> lists deprecated and removed APIs.','<b>UpgradeToJava25</b> chains the 11 → 17 → 21 → 25 recipes: build files, deprecated APIs, text blocks, pattern matching and more. Review its diff like any PR.','Run it per module; merge small PRs.']},
+{ch:9,title:'Build config',since:'Maven / Gradle',
+ L:{tag:'Java 8 build',file:'pom.xml',code:['<properties>','  <maven.compiler.source>1.8</maven.compiler.source>','  <maven.compiler.target>1.8</maven.compiler.target>','</properties>','<!-- Spring Boot 2.x, javax.* imports -->']},
+ R:{tag:'Java 25 build',file:'pom.xml',code:['<properties>','  <maven.compiler.release>25</maven.compiler.release>','</properties>','<!-- Spring Boot 3.5.x or 4.0.x parent -->','<!-- recent compiler, surefire, JaCoCo plugins (JDK 25 class files) -->','','// Gradle','java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }']},
+ hlL:[1,2],hlR:[1,7],links:[[1,1],[4,3]],
+ tags:['safe'],gains:['<code>release</code> also checks you only use APIs that exist in that version; source/target alone don\'t.','Gradle toolchains build with JDK 25 whatever JDK the IDE or agent happens to run.']},
+{ch:9,title:'javax → jakarta, and modules that left the JDK',since:'Java 11 / Spring Boot 3',
+ L:{tag:'Java 8 / Boot 2',file:'imports',code:['import javax.persistence.Entity;','import javax.validation.constraints.NotNull;','import javax.servlet.http.HttpServletRequest;','import javax.xml.bind.JAXBContext;        // JDK module removed in Java 11','import javax.annotation.PostConstruct;     // JDK module removed in Java 11']},
+ R:{tag:'Boot 3+ / Jakarta',file:'imports',code:['import jakarta.persistence.Entity;','import jakarta.validation.constraints.NotNull;','import jakarta.servlet.http.HttpServletRequest;','import jakarta.xml.bind.JAXBContext;      // + jakarta.xml.bind-api dependency','import jakarta.annotation.PostConstruct;  // + jakarta.annotation-api','','// javax.sql, javax.crypto, javax.net stay: they\'re part of the JDK','// OpenRewrite: org.openrewrite.java.migrate.jakarta.JavaxMigrationToJakarta']},
+ hlL:[0,3,4],hlR:[0,3,6],links:[[0,0],[3,3],[4,4]],
+ tags:['warn'],gains:['Required by Spring Boot 3+. Purely mechanical, so automate it.','Don\'t rename <code>javax.sql</code>/<code>javax.crypto</code>: those are still JDK packages.']},
+{ch:9,title:'Removed and restricted features',since:'Java 11–26',
+ L:{tag:'Old code',file:'Legacy.java',code:['System.setSecurityManager(new MySecurityManager()); // disabled in 24','@Override protected void finalize() { close(); }      // deprecated for removal (18)','Field f = String.class.getDeclaredField("value");','f.setAccessible(true);                               // fails since 16/17','worker.stop();                                       // throws since 20','URL u = new URL("https://api.example/x");             // deprecated (20)']},
+ R:{tag:'Replacement',file:'Modern.java',code:['// Security Manager: remove; rely on container/OS isolation','// finalize(): try-with-resources or java.lang.ref.Cleaner','// deep reflection into the JDK: use public APIs; last resort:','//   --add-opens java.base/java.lang=ALL-UNNAMED   (document why)','worker.interrupt();       // cooperative cancellation','URL u = URI.create("https://api.example/x").toURL();','','// Warnings to watch: sun.misc.Unsafe memory access, JNI (24);','// mutating final fields via reflection (26)']},
+ hlL:[0,1,3,4,5],hlR:[0,1,3,4,5],links:[[0,0],[1,1],[3,3],[4,4],[5,5]],
+ tags:['warn'],gains:['These are the usual reasons a build or app breaks on a newer JDK; most come from old libraries, not your code.','Treat new JVM warnings as a to-do list: they become errors in later releases.']},
+{ch:9,intro:1,title:'Team adoption order',why:"A suggested order that gives value early and keeps risk low. Put it in the team's tech-debt board.",items:[
+['Now','runtime','Run everything on 25: GC/JIT gains, helpful NPEs, JFR. Remove dead JVM flags.'],
+['Next sprint','mechanical','OpenRewrite UpgradeToJava25: text blocks, List.of, switch expressions, instanceof patterns, String API.'],
+['New code','team rule','Records for DTOs and events, sealed interfaces + pattern switch, java.time only, HttpClient/RestClient.'],
+['Per I/O service','load-tested','Virtual threads (spring.threads.virtual.enabled), then retire CompletableFuture chains.'],
+['When it hurts','targeted','ScopedValue for request context; gatherers for batching; compact headers flag in perf env.'],
+['Wait','preview','Structured concurrency, primitive patterns, lazy constants, Vector API: learn, don\'t ship.']]}
+];
+// ===== visuals (SVG, viewBox 600x400) =====
+const NS='http://www.w3.org/2000/svg';
+const svgEl=(w,h)=>{const s=document.createElementNS(NS,'svg');s.setAttribute('viewBox','0 0 '+(w||600)+' '+(h||400));s.setAttribute('preserveAspectRatio','xMidYMid meet');return s};
+const T=(x,y,t,cls,anchor,extra)=>{extra=(extra||'').replace(/fill="([^"]+)"/,'style="fill:$1"').replace(/font-weight="(\d+)"/,'font-weight="$1" class2');extra=extra.replace(' class2','').replace(/style="fill:([^"]+)" font-weight="(\d+)"/,'style="fill:$1;font-weight:$2"');return '<text x="'+x+'" y="'+y+'" class="vt '+(cls||'')+'" text-anchor="'+(anchor||'start')+'" '+extra+'>'+t+'</text>'};
+const R=(x,y,w,h,f,st,rx,extra)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(rx==null?6:rx)+'" fill="'+f+'" '+(st?'stroke="'+st+'" stroke-width="1.5"':'')+' '+(extra||'')+'/>';
+const FI=(d,inner)=>'<g class="fadein" style="--d:'+d+'s">'+inner+'</g>';
+const VIZ={
+timeline(el){const s=svgEl();const rel=[[8,'2014',1,['lambdas · streams','Optional · java.time']],[11,'2018',1,['HttpClient · var','String API · JFR']],[17,'2021',1,['records · sealed','text blocks · switch →']],[21,'2023',1,['virtual threads','pattern switch','sequenced coll.']],[25,'2025',1,['scoped values','compact headers','AOT cache']],[26,'2026',0,['HTTP/3','AOT + any GC']],[27,'2026',0,['compact headers','by default']]];
+ const x=i=>56+i*81;let g=R(30,196,540,4,'#2b3263',null,2);
+ rel.forEach((r,i)=>{const X=x(i);g+=FI(.2+i*.35,'<circle cx="'+X+'" cy="198" r="'+(r[2]?13:8)+'" fill="'+(r[0]===25?'#22d3ee':r[2]?'#8b93ff':'#4c55a8')+'"/>'+T(X,174,'Java '+r[0],'b','middle')+T(X,160,r[1]+(r[2]?' · LTS':''),'s','middle')+r[3].map((f,j)=>T(X,(i%2?272:228)+j*15,f,'s','middle')).join('')+(i%2?'<line x1="'+X+'" x2="'+X+'" y1="212" y2="258" stroke="#2b3263"/>':''))});
+ g+=FI(2.8,'<path d="M'+x(0)+' 110 L'+x(0)+' 182" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/>'+R(x(0)-48,84,96,24,'#2a1f0a','#f59e0b',12)+T(x(0),101,'our code style','','middle','fill="#fcd34d"'));
+ g+=FI(3.2,'<path d="M'+x(2)+' 110 L'+x(2)+' 182" stroke="#a3aacb" stroke-width="2" stroke-dasharray="4 3"/>'+R(x(2)-46,84,92,24,'#1d2350','#a3aacb',12)+T(x(2),101,'our runtime','','middle'));
+ g+=FI(3.6,'<path d="M'+x(4)+' 110 L'+x(4)+' 182" stroke="#22d3ee" stroke-width="2.5"/>'+R(x(4)-40,84,80,24,'#082f3a','#22d3ee',12)+T(x(4),101,'target','b','middle','fill="#a5f3fc"'));
+ g+=FI(4,T(300,345,'Next LTS expected: Java 29 (Sept 2027)','s','middle')+T(300,365,'LTS every 2 years · feature release every 6 months','s','middle'));
+ s.innerHTML=g;el.appendChild(s)},
+layers(el){const s=svgEl();const L=[['1 · New runtime, same code','GC · JIT · helpful NPEs · JFR · compact headers · AOT cache','days','low','#22d3ee',.2],['2 · Compile for 25 + mechanical rewrites','text blocks · List.of · switch → · instanceof patterns · java.time','weeks','low–medium','#8b93ff',.9],['3 · Redesign where it pays','virtual threads · sealed + pattern switch · scoped values','ongoing','medium','#c084fc',1.6]];
+ let g='';L.forEach((l,i)=>{const y=40+i*110,w=520-i*60,X=(600-w)/2;g+=FI(l[5],R(X,y,w,92,'#151a3c',l[4],12)+T(X+16,y+30,l[0],'b')+T(X+16,y+54,l[1],'s')+T(X+16,y+76,'effort: '+l[2]+' · risk: '+l[3],'s','start','fill="'+l[4]+'"'))});
+ g+=FI(2.4,T(300,385,'Ship layer 1 first: you get its gains even before anyone touches code.','','middle','fill="#a5f3fc"'));s.innerHTML=g;el.appendChild(s)},
+exhaust(el){const s=svgEl();el.appendChild(s);const types=['Placed','Filled','Cancelled'];let phase=0;
+ function draw(){let g='';g+=T(30,36,'sealed interface OrderEvent permits …','b');
+  types.concat(phase>=1?['Rejected']:[]).forEach((t,i)=>{const nw=t==='Rejected';g+=(nw&&phase===1?'<g class="fadein">':'<g>')+R(30+i*138,52,124,40,nw?'#3a1220':'#151a3c',nw?'#fb7185':'#8b93ff',8)+T(92+i*138,77,t,'b','middle')+'</g>'});
+  const bad=phase===2,good=phase>=3;g+=R(30,120,540,190,'#0f1433',bad?'#fb7185':'#22d3ee',12,bad?'stroke-width="3"':'');
+  g+=T(50,150,'return switch (event) {','m');['Placed','Filled','Cancelled'].concat(good?['Rejected']:[]).forEach((t,i)=>{g+=T(70,176+i*24,'case '+t+'(…) -> …','m')+T(270,176+i*24,'✓','b','start','fill="#4ade80"')});
+  g+=T(50,176+(good?4:3)*24,'};','m');
+  if(bad)g+='<g class="fadein">'+R(310,150,240,58,'#3a1220','#fb7185',8)+T(322,172,'compile error','b','start','fill="#fda4af"')+T(322,194,"doesn't cover all input values",'s','start','fill="#fecdd3"')+'</g>';
+  if(good)g+='<g class="fadein">'+R(310,150,240,58,'#06302a','#4ade80',8)+T(322,184,'✓ compiles: every case handled','b','start','fill="#86efac"')+'</g>';
+  g+=R(30,326,540,56,'#2a1f0a','#f59e0b',10)+T(46,350,'Java 8 if-chain with the same change:','b','start','fill="#fcd34d"')+T(46,370,phase>=2?'compiles ✓ … IllegalStateException in production at 02:14 ✗':'compiles ✓','s','start','fill="#fde68a"');s.innerHTML=g}
+ draw();const ts=[setTimeout(()=>{phase=1;draw()},1800),setTimeout(()=>{phase=2;draw()},3600),setTimeout(()=>{phase=3;draw()},7600)];return()=>ts.forEach(clearTimeout)},
+gather(el){const s=svgEl();el.appendChild(s);let i=0;const N=10;
+ function draw(){let g=T(30,32,'stream: 1 … 10','b');for(let k=1;k<=N;k++)g+='<circle cx="'+(30+k*50)+'" cy="60" r="15" fill="'+(k<=i?'#2b3263':'#8b93ff')+'"/>'+T(30+k*50,65,String(k),'','middle');
+  g+=T(30,118,'.gather(Gatherers.windowFixed(3))   → batches','b','start','fill="#a5f3fc"');const fixed=[];for(let k=1;k<=Math.min(i,N);k++){const b=Math.floor((k-1)/3);(fixed[b]=fixed[b]||[]).push(k)}
+  fixed.forEach((b,j)=>{const full=b.length===3||(i>=N);g+=R(30+j*136,132,124,44,full?'#082f3a':'#151a3c',full?'#22d3ee':'#4c55a8',8)+T(92+j*136,160,'['+b.join(', ')+']','m','middle')});
+  g+=T(30,226,'.gather(Gatherers.windowSliding(3))   → moving windows','b','start','fill="#d8b4fe"');
+  for(let k=3;k<=Math.min(i,N);k++){const j=k-3,col=j%4,row=Math.floor(j/4);g+=R(30+col*136,240+row*46,124,38,'#1f1442','#c084fc',8)+T(92+col*136,264+row*46,'['+(k-2)+', '+(k-1)+', '+k+']','m','middle')}
+  s.innerHTML=g}
+ draw();const iv=setInterval(()=>{i++;draw();if(i>N+2){i=0}},650);return()=>clearInterval(iv)},
+vt(el){const s=svgEl();el.appendChild(s);const P=6,C=3,IO=8;let tick=0;
+ const pl={free:Array(P).fill(null),q:0,done:0},vt={car:Array(C).fill(null),need:[],park:[],q:0,done:0,alive:0};
+ function step(){tick++;const arr=1+(tick%5===0?1:0);pl.q+=arr;vt.need.push(...Array(arr).fill(0).map(()=>({ph:0})));
+  pl.free=pl.free.map(t=>{if(t&&--t.left<=0){pl.done++;return null}return t});for(let k=0;k<P;k++)if(!pl.free[k]&&pl.q>0){pl.q--;pl.free[k]={left:IO+2,total:IO+2}}
+  vt.car=vt.car.map(t=>{if(!t)return null;if(t.ph===0){t.ph=1;t.wait=IO;vt.park.push(t)}else{vt.done++}return null});
+  vt.park=vt.park.filter(t=>{if(--t.wait<=0){t.ph=2;vt.need.push(t);return false}return true});
+  for(let k=0;k<C;k++)if(!vt.car[k]&&vt.need.length){const t=vt.need.shift();vt.car[k]=t}
+  vt.alive=vt.need.length+vt.park.length+vt.car.filter(Boolean).length;draw()}
+ function draw(){let g=T(20,26,'Platform threads (pool of 6) — each holds its thread while waiting on I/O','b','start','fill="#fcd34d"');
+  pl.free.forEach((t,k)=>{const y=38+k*18;const st=!t?'idle':(t.left===t.total||t.left===1)?'cpu':'io';g+=R(20,y,330,14,'#151a3c',null,4)+(t?R(20,y,330*(1-t.left/t.total)+4,14,st==='cpu'?'#4ade80':'#f59e0b',null,4):'')+T(358,y+11,st==='io'?'waiting on I/O':st==='cpu'?'working':'idle','s')});
+  g+=T(470,60,'queued','s','middle')+T(470,86,String(pl.q),'b','middle','fill="'+(pl.q>10?'#fb7185':'#e8ebfa')+'"')+T(470,120,'completed','s','middle')+T(470,144,String(pl.done),'b','middle');
+  g+=T(20,196,'Virtual threads on 3 carriers — waiting threads park on the heap','b','start','fill="#a5f3fc"');
+  vt.car.forEach((t,k)=>{const y=208+k*22;g+=R(20,y,200,16,t?'#14532d':'#151a3c',t?'#4ade80':'#2b3263',4)+T(28,y+12,'carrier '+(k+1)+(t?' · running':' · free'),'s')});
+  g+=T(240,218,'parked (I/O wait)','s');vt.park.forEach((t,k)=>{g+='<circle cx="'+(246+(k%12)*10)+'" cy="'+(232+Math.floor(k/12)*10)+'" r="4" fill="#22d3ee" opacity="'+(.4+.6*t.wait/IO)+'"/>'});
+  g+=T(470,226,'queued','s','middle')+T(470,250,String(vt.need.length),'b','middle')+T(470,284,'completed','s','middle')+T(470,308,String(vt.done),'b','middle','fill="#4ade80"');
+  g+=R(20,330,560,58,'#151a3c','#2b3263',10)+T(36,352,'Same arrival rate. OS threads: 6 (≈1 MB stack each). Virtual threads alive: '+vt.alive,'s')+T(36,374,'Throughput is limited by CPU, not by thread count, once waiting is free.','s','start','fill="#a5f3fc"');
+  s.innerHTML=g}
+ draw();const iv=setInterval(step,260);return()=>clearInterval(iv)},
+pin(el){const s=svgEl();el.appendChild(s);let t=0;
+ function lane(y,title,pinned){let g=T(20,y-12,title,'b','start','fill="'+(pinned?'#fda4af':'#86efac')+'"');
+  const ph=t%40;const inSync=ph>=6&&ph<30;
+  g+=R(20,y,300,30,'#151a3c','#2b3263',6)+T(30,y+20,'carrier 1','s');
+  if(pinned){g+=R(100,y+4,inSync?210:120,22,inSync?'#7f1d1d':'#1e3a8a',null,5)+T(110,y+19,inSync?'VT-A 🔒 waiting on DB · carrier stuck':'VT-A running','s')}
+  else{g+=R(100,y+4,inSync?140:120,22,inSync?'#14532d':'#1e3a8a',null,5)+T(110,y+19,inSync?'VT-B, VT-C run here':'VT-A running','s');if(inSync)g+=R(340,y+4,230,22,'#082f3a','#22d3ee',5)+T(350,y+19,'VT-A 🔒 parked on heap, holds lock','s')}
+  g+=R(20,y+40,300,30,'#151a3c','#2b3263',6)+T(30,y+60,'carrier 2','s')+R(100,y+44,120,22,'#1e3a8a',null,5)+T(110,y+59,'VT-D running','s');
+  if(pinned&&inSync)g+=T(340,y+60,'queued: VT-B, VT-C, VT-E … waiting for a carrier','s','start','fill="#fda4af"');
+  return g}
+ function draw(){s.innerHTML=lane(56,'Java 21: blocking inside synchronized pins the carrier',true)+lane(210,'Java 24+ (JEP 491): the virtual thread unmounts, the carrier keeps working',false)+T(20,372,'Same code. Upgrade the JDK instead of rewriting synchronized blocks to ReentrantLock.','s','start','fill="#a5f3fc"')}
+ draw();const iv=setInterval(()=>{t++;draw()},150);return()=>clearInterval(iv)},
+scoped(el){const s=svgEl();let g='';
+ g+=T(20,30,'ThreadLocal on a pooled thread','b','start','fill="#fcd34d"');
+ g+=R(20,44,560,26,'#151a3c','#2b3263',6)+T(28,61,'thread #7','s');g+=FI(.3,R(110,48,200,18,'#1e3a8a',null,4)+T(120,61,'request 1 · set(ACC-7)','s'));
+ g+=FI(.8,R(320,48,250,18,'#7f1d1d',null,4)+T(330,61,'request 2 sees ACC-7 if remove() forgotten ✗','s'));
+ g+=FI(1.3,T(20,100,'InheritableThreadLocal: every child thread gets its own copy','s')+[0,1,2,3,4,5].map(k=>R(30+k*92,110,82,22,'#2a1f0a','#f59e0b',5)+T(71+k*92,125,'copy','s','middle')).join('')+T(20,152,'× millions of virtual threads = memory','s','start','fill="#fda4af"'));
+ g+=T(20,196,'ScopedValue (Java 25)','b','start','fill="#a5f3fc"');
+ g+=R(20,210,560,26,'#151a3c','#2b3263',6)+FI(1.8,R(110,214,230,18,'#14532d',null,4)+T(120,227,'where(ACCOUNT, ACC-7).run(…)','s'))+FI(2.2,T(350,227,'← unbound automatically when run() returns','s','start','fill="#86efac"'));
+ g+=FI(2.6,T(20,268,'child tasks share the SAME binding: no copies','s')+'<path d="M200 236 L120 290 M200 236 L230 290 M200 236 L340 290" stroke="#22d3ee" stroke-width="1.5" fill="none"/>'+[120,230,340].map(x=>R(x-44,290,88,24,'#082f3a','#22d3ee',5)+T(x,306,'child','s','middle')).join(''));
+ g+=FI(3,R(20,336,560,46,'#151a3c','#2b3263',8)+T(34,356,'Immutable: no set() · scoped: no remove() · shared: no copies','s','start','fill="#a5f3fc"')+T(34,374,'Keep ThreadLocal where libraries need it (logging MDC).','s'));
+ s.innerHTML=g;el.appendChild(s)},
+gc(el){const s=svgEl();const X=t=>60+t*8.4,Y=ms=>330-Math.min(300,ms*1.1);let g='';
+ [0,50,100,200,250].forEach(v=>{g+='<line x1="60" x2="580" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#1e2550"/>'+T(54,Y(v)+4,v+' ms','s','end')});
+ const cms=[],g1=[],z=[];for(let t=0;t<=60;t+=2){cms.push([t,t%12===0?240:t%6===0?120:35+((t*37)%25)]);g1.push([t,t%10===0?70:18+((t*29)%22)]);z.push([t,.6+((t*13)%5)/10])}
+ const line=(pts,c,d,w)=>'<polyline points="'+pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="'+(w||2)+'" style="stroke-dasharray:1400;stroke-dashoffset:1400;animation:draw 2s ease forwards;animation-delay:'+d+'s"/>';
+ g+=line(cms,'#f59e0b',.2)+line(g1,'#8b93ff',.9)+line(z,'#22d3ee',1.6,3);
+ g+=FI(.4,T(70,22,'— Java 8 CMS / Parallel','s','start','fill="#fcd34d"'))+FI(1,T(250,22,'— G1 on Java 25','s','start','fill="#c7cbf5"'))+FI(1.7,T(400,22,'— Generational ZGC: < 1 ms','s','start','fill="#a5f3fc"'));
+ g+=T(320,360,'time →','s','middle')+T(300,388,'Illustrative shapes: measure your own with -Xlog:gc* or JFR','s','middle');
+ g+=FI(2.2,T(X(30),Y(0)-8,'ZGC ≈ 0.5 ms: flat on this scale','s','middle','fill="#a5f3fc"'));s.innerHTML='<style>@keyframes draw{to{stroke-dashoffset:0}}</style>'+g;el.appendChild(s)},
+header(el){const s=svgEl();const sc=13;let g=T(20,34,'record Position(int qty, long notional, String symbol)','b');
+ const bar=(y,parts,lab,d)=>{let x=40,o=T(20,y-10,lab,'s');parts.forEach(p=>{o+=FI(d,R(x,y,p[0]*sc,40,p[1],'#0f1230',3)+T(x+p[0]*sc/2,y+25,p[2],'s','middle','fill="#0f1230" font-weight="700"'));x+=p[0]*sc});return o};
+ g+=bar(80,[[8,'#f59e0b','mark word 8'],[4,'#fbbf24','class 4'],[4,'#8b93ff','int 4'],[8,'#a5b4fc','long 8'],[4,'#c4b5fd','ref 4'],[4,'#475569','pad 4']],'Classic header (12 B) → 32 bytes per object',.3);
+ g+=bar(180,[[8,'#22d3ee','compact header 8'],[4,'#8b93ff','int 4'],[8,'#a5b4fc','long 8'],[4,'#c4b5fd','ref 4']],'Compact header (8 B) → 24 bytes per object',1.1);
+ g+=FI(1.8,R(40,252,26*sc,1,'#2b3263')+T(40,280,'10,000,000 positions:','b')+R(40,292,320,22,'#f59e0b',null,4)+T(370,308,'≈ 320 MB','s')+R(40,322,240,22,'#22d3ee',null,4)+T(290,338,'≈ 240 MB (−25%)','s','start','fill="#a5f3fc"'));
+ g+=FI(2.4,T(20,380,'JEP 519: SPECjbb2015 used 22% less heap and 8% less CPU time','s','start','fill="#a5f3fc"'));s.innerHTML=g;el.appendChild(s)},
+aot(el){const s=svgEl();const W=4.6;let g='';
+ const row=(y,lab,parts,d)=>{let x=150,o=T(20,y+24,lab,'b');parts.forEach(p=>{o+='<g class="fadein" style="--d:'+d+'s">'+R(x,y,p[0]*W,36,p[1],'#0f1230',4,'class="growx" style="--d:'+d+'s"')+T(x+6,y+23,p[2],'s','start','fill="#0f1230" font-weight="700"')+'</g>';x+=p[0]*W;d+=.35});return o};
+ g+=row(60,'No cache',[[12,'#475569','JVM'],[46,'#f59e0b','load + link ~21k classes'],[36,'#8b93ff','Spring context']],.2);
+ g+=row(150,'AOT cache',[[12,'#475569','JVM'],[14,'#22d3ee','from cache'],[30,'#8b93ff','Spring']],1.4);
+ g+=FI(2.6,'<line x1="'+(150+94*W)+'" x2="'+(150+94*W)+'" y1="50" y2="110" stroke="#fda4af" stroke-dasharray="4 3"/>'+T(150+94*W,46,'ready','s','middle')+'<line x1="'+(150+56*W)+'" x2="'+(150+56*W)+'" y1="140" y2="200" stroke="#86efac" stroke-dasharray="4 3"/>'+T(150+56*W,136,'ready','s','middle','fill="#86efac"'));
+ g+=FI(3,R(20,240,560,120,'#151a3c','#2b3263',10)+T(36,266,'Training run records which classes load; the cache stores them parsed and linked.','s')+T(36,290,'JEP 516: Spring PetClinic starts 41% faster (≈21,000 classes ready at launch).','s','start','fill="#a5f3fc"')+T(36,314,'Java 25 adds method profiles (faster warm-up); Java 26 adds ZGC support.','s')+T(36,338,'Proportions above are illustrative.','s'));
+ s.innerHTML=g;el.appendChild(s)},
+road(el){const s=svgEl();const st=['Inventory','Toolchain','Dependencies','Run on 25','Compile 25','Rewrite','Redesign','Tune & measure'];let g='';
+ st.forEach((n,i)=>{const col=i%4,row=Math.floor(i/4),x=20+col*145,y=60+row*150;g+=FI(.3+i*.45,R(x,y,130,80,'#151a3c',['#22d3ee','#22d3ee','#8b93ff','#8b93ff','#8b93ff','#c084fc','#c084fc','#4ade80'][i],12)+T(x+65,y+34,String(i+1),'b','middle','fill="#a5f3fc"')+T(x+65,y+58,n,'b','middle'))+(col<3?FI(.5+i*.45,T(x+137,y+46,'→','b','middle','fill="#4c55a8"')):'')});
+ g+=FI(4,T(300,370,'Each stage is a mergeable PR. Keep main deployable throughout.','s','middle','fill="#a5f3fc"'));s.innerHTML=g;el.appendChild(s)}};
+// ===== engine =====
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const KW=new Set('public private protected static final abstract class interface record enum sealed permits non-sealed extends implements new return if else for while do switch case default break continue throw throws try catch finally var void int long double boolean char byte short float this super null true false import module package instanceof when yield synchronized volatile transient assert'.split(' '));
+function hlCode(line){
+  const t=line.trimStart();
+  if(t.startsWith('//')||t.startsWith('#')||t.startsWith('<!--')||t.startsWith('/*')||t.startsWith('///'))return '<span class="cm">'+esc(line)+'</span>';
+  const re=/(\/\/.*$)|("""|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b\d[\d_.]*[LlFf]?\b)|(@?[A-Za-z_][A-Za-z0-9_]*)|(\s+)|([^\sA-Za-z0-9_"']+)/g;
+  let out='',m;
+  while((m=re.exec(line))){
+    if(m[1])out+='<span class="cm">'+esc(m[1])+'</span>';
+    else if(m[2])out+='<span class="k2">'+esc(m[2])+'</span>';
+    else if(m[3])out+='<span class="k3">'+esc(m[3])+'</span>';
+    else if(m[4]){const w=m[4];out+=KW.has(w)?'<span class="k1">'+w+'</span>':w[0]==='@'?'<span class="k3">'+w+'</span>':/^[A-Z]/.test(w)?'<span class="k4">'+w+'</span>':w}
+    else out+=esc(m[0]);
+  }
+  return out;
+}
+let cur=0,playing=true,timer=null,vizStop=null,linkTimer=null,speed=1;
+const SPEEDS=[1,1.5,0.75];
+function durOf(s){if(s.intro)return 14000;if(s.viz)return 17000;const n=(s.L?s.L.code.length:0)+(s.R?s.R.code.length:0);return Math.min(22000,9000+n*450)}
+function fillPane(body,code,hl,side){
+  body.innerHTML='';body.scrollTop=0;
+  code.forEach((c,i)=>{const d=document.createElement('span');d.className='ln'+(hl&&hl.includes(i)?' hl':'');d.dataset.n=i+1;d.style.setProperty('--d',(side==='new'?0.5:0)+i*0.07+'s');d.innerHTML=hlCode(c)||'&nbsp;';body.appendChild(d)});
+}
+function drawLinks(s){
+  const svg=$('links');svg.innerHTML='';if(!s.links||!s.R||window.innerWidth<=900)return;
+  const st=$('stage').getBoundingClientRect(),lines=[$('cL').children,$('cR').children];
+  const bL=$('cL').getBoundingClientRect(),bR=$('cR').getBoundingClientRect();
+  let g='';
+  s.links.forEach(([a,b])=>{const l=lines[0][a],r=lines[1][b];if(!l||!r)return;const lr=l.getBoundingClientRect(),rr=r.getBoundingClientRect();
+    const y1=lr.top+lr.height/2,y2=rr.top+rr.height/2;if(y1<bL.top||y1>bL.bottom||y2<bR.top||y2>bR.bottom)return;
+    const x1=bL.right-st.left-6,x2=bR.left-st.left+6,Y1=y1-st.top,Y2=y2-st.top,mx=(x1+x2)/2;
+    g+='<path d="M'+x1+' '+Y1+' C'+mx+' '+Y1+' '+mx+' '+Y2+' '+x2+' '+Y2+'"/><circle cx="'+x2+'" cy="'+Y2+'" r="3.5"/>'});
+  svg.innerHTML=g;
+}
+function placeBadges(s){
+  if(!s.links||!s.R)return;
+  s.links.forEach(([a,b],i)=>{[[$('cL'),a],[$('cR'),b]].forEach(([body,idx])=>{const ln=body.children[idx];if(ln&&window.innerWidth<=900){const bd=document.createElement('span');bd.className='badge';bd.textContent=i+1;ln.appendChild(bd)}})});
+}
+function render(i){
+  cur=(i+STEPS.length)%STEPS.length;const s=STEPS[cur];
+  clearTimeout(timer);clearTimeout(linkTimer);if(vizStop){vizStop();vizStop=null}
+  $('links').innerHTML='';
+  $('chip').textContent=(s.ch+1)+' · '+CH[s.ch];
+  $('stitle').textContent=s.title;
+  $('since').textContent=s.since||'';$('since').hidden=!s.since;$('since').className='since'+(s.prev?' prev':'');
+  $('stepn').textContent='Step '+(cur+1)+' / '+STEPS.length;
+  const intro=$('intro'),pL=$('pL'),pR=$('pR'),viz=$('viz');
+  if(s.intro){
+    intro.hidden=false;pL.hidden=true;pR.hidden=true;viz.hidden=true;
+    intro.innerHTML='<h3><small>Chapter '+(s.ch+1)+' · '+CH[s.ch]+'</small>'+s.title+'</h3><p class="why">'+s.why+'</p><div class="igrid">'+s.items.map((it,k)=>'<div class="icard" style="--d:'+(0.3+k*0.18)+'s"><b>'+it[0]+'<em>'+it[1]+'</em></b><span>'+it[2]+'</span></div>').join('')+'</div>';
+    $('tags').innerHTML='';$('gains').innerHTML='<li>Use ▶ or the chapter buttons to move on; the player advances on its own while playing.</li>';
+  }else{
+    intro.hidden=true;pL.hidden=false;
+    const L=s.L,side=L.side||'old';
+    pL.className='pane '+side;$('lTag').textContent=L.tag;$('lFile').textContent=L.file;
+    fillPane($('cL'),L.code,s.hlL,side);
+    if(s.viz){pR.hidden=true;viz.hidden=false;$('vTitle').textContent=s.vtitle||'';const vb=$('vbody');vb.innerHTML='';const r=VIZ[s.viz](vb);if(typeof r==='function')vizStop=r}
+    else{viz.hidden=true;pR.hidden=false;$('rTag').textContent=s.R.tag;$('rFile').textContent=s.R.file;fillPane($('cR'),s.R.code,s.hlR,'new');placeBadges(s);
+      const lastD=0.5+s.R.code.length*0.07+0.4;linkTimer=setTimeout(()=>drawLinks(s),lastD*1000)}
+    $('tags').innerHTML=(s.tags||[]).map(t=>'<span class="tg '+t+'">'+TAGS[t]+'</span>').join('');
+    $('gains').innerHTML=(s.gains||[]).map(g=>'<li>'+g+'</li>').join('');
+  }
+  [...$('dots').children].forEach((d,k)=>{d.className=k===cur?'on':k<cur?'done':''});
+  [...$('chaps').children].forEach((b,k)=>b.classList.toggle('on',k===s.ch));
+  const pr=$('prog');pr.style.transition='none';pr.style.width='0';
+  if(playing){const d=durOf(s)/speed;requestAnimationFrame(()=>{pr.style.transition='width '+d+'ms linear';pr.style.width='100%'});timer=setTimeout(()=>render(cur+1),d)}
+}
+STEPS.forEach((s,k)=>{const d=document.createElement('i');d.title=s.title;d.onclick=()=>render(k);$('dots').appendChild(d)});
+CH.forEach((c,k)=>{const b=document.createElement('button');b.textContent=(k+1)+'. '+c;b.onclick=()=>render(STEPS.findIndex(s=>s.ch===k));$('chaps').appendChild(b)});
+$('prev').onclick=()=>render(cur-1);$('next').onclick=()=>render(cur+1);$('restart').onclick=()=>render(0);
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play';render(cur)};
+$('speed').onclick=()=>{speed=SPEEDS[(SPEEDS.indexOf(speed)+1)%SPEEDS.length];$('speed').textContent=speed+'×';render(cur)};
+['cL','cR'].forEach(id=>$(id).addEventListener('scroll',()=>{const s=STEPS[cur];if(!s.viz&&!s.intro)drawLinks(s)}));
+window.addEventListener('resize',()=>{const s=STEPS[cur];if(!s.viz&&!s.intro)drawLinks(s)});
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight')render(cur+1);else if(e.key==='ArrowLeft')render(cur-1);else if(e.key===' '&&e.target===document.body){e.preventDefault();$('play').click()}});
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;$('play').textContent='Play'}
+render(0);
+// reference table filter
+document.querySelectorAll('.filter button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filter button').forEach(x=>x.classList.toggle('on',x===b));const f=b.dataset.f;document.querySelectorAll('#xlate tbody tr').forEach(tr=>{tr.hidden=f!=='all'&&!tr.dataset.k.split(' ').includes(f)})});
+window.__dbg={go:n=>{playing=false;$('play').textContent='Play';render(n)},n:STEPS.length};
+}</script></body></html>
