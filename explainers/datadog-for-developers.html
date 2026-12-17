@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Datadog for Developers: From Log Line to Dashboard</title>
+<meta name="claude:search" content="A motion-graphics course for Java developers learning Datadog. Real code on one side, an animated illustrative mockup of the matching Datadog screen on the other, with arrows linking each line to where it appears. Covers the agent and unified service tagging, structured JSON logging with logback and MDC, trace and log correlation, log pipelines, Grok parsing and remappers, facets, measures and search syntax, indexes, exclusion filters, retention, Flex Logs, archives and rehydration, generating metrics from logs, custom metrics with DogStatsD and Micrometer, metric query syntax, dashboards, widgets, formulas and template variables, monitors and notifications, APM traces and custom spans, and pro features. Includes a detailed cheat sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Source+Sans+3:wght@400;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE a senior engineer pairing with a colleague who finds Datadog confusing: show the code, then exactly where it lands in the UI
+   IDEA a split-screen motion player: code typed on the left, the matching screen animating on the right, arrows tying a line to a pixel
+   PICTURE editor pane + mock observability app, term cards at each chapter start, cheat sheet below
+   COLOUR warm paper page, espresso stage, tangerine accent, teal for data, mock app in neutral greys with teal highlights
+   TYPE Manrope 800 headings, Source Sans 3 body, Fira Code for code
+   LAYOUT laptop: code 42% / UI 58% with arrows; phone: stacked, arrows replaced by matching number badges */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e9,#16120f);--ink:light-dark(#1f1a15,#f1ebe3);--soft:light-dark(#6b6259,#b5aa9d);--card:light-dark(#fffdf9,#1f1a16);--line:light-dark(#e4d9cb,#3a3129);--acc:light-dark(#d9480f,#ff8a4c);--accbg:#d9480f;--teal:light-dark(#0f766e,#2dd4bf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Manrope,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
+.top{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:end;justify-content:space-between;padding-bottom:6px}
+.top h1{font-size:clamp(32px,4.6vw,52px)}.top h1 span{color:var(--acc)}
+.top p{margin:0;max-width:60ch;color:var(--soft)}
+/* stage */
+.player{background:#1b1612;border-radius:16px;overflow:hidden;color:#f1ebe3;box-shadow:0 14px 0 -6px color-mix(in srgb,var(--ink) 12%,transparent)}
+.phead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #3a3129}
+.chip{font:700 13px "Source Sans 3";padding:4px 11px;border-radius:99px;background:#ff8a4c;color:#2a1306}
+.stepn{font-size:14px;color:#b5aa9d}
+.stage{position:relative;display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);gap:18px;padding:16px;height:clamp(560px,46vw,640px)}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr);height:auto}}
+.code{background:#120f0c;border:1px solid #3a3129;border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.ctab{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #2c241d;font:500 13px "Fira Code",monospace;color:#d9cbbb}
+.ctab i{width:10px;height:10px;border-radius:50%;background:#ff8a4c;display:inline-block}
+.ctab span.lang{margin-left:auto;color:#8a7e70;font-size:12px}
+.cbody{flex:1;overflow:auto;padding:10px 0;font:13.5px/1.62 "Fira Code",monospace}
+@media(max-width:900px){.cbody{max-height:340px}}
+.ln{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:0 14px 0 46px;position:relative;opacity:0;transform:translateX(-6px);animation:lin .35s ease forwards;animation-delay:var(--d)}
+.ln::before{content:attr(data-n);position:absolute;left:8px;width:28px;text-align:right;color:#5d5248}
+.ln.hl{background:linear-gradient(90deg,rgba(255,138,76,.22),rgba(255,138,76,.04));box-shadow:inset 3px 0 0 #ff8a4c}
+.ln.dim{color:#8a7e70}
+@keyframes lin{to{opacity:1;transform:none}}
+.k1{color:#ff9e64}.k2{color:#7dd3c0}.k3{color:#f7c86a}.k4{color:#c3a6ff}.cm{color:#7d7266;font-style:italic}
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ff8a4c;color:#2a1306;font:700 11px "Source Sans 3";margin-left:6px;vertical-align:1px}
+/* mock app */
+.ui{position:relative;background:#f4f5f7;border-radius:12px;overflow:hidden;color:#1d232b;display:flex;font:15px/1.45 "Source Sans 3",sans-serif}
+@media(max-width:900px){.ui{min-height:440px}}
+.nav{width:74px;background:#262b33;display:flex;flex-direction:column;gap:2px;padding:10px 6px;flex:none}
+.nav i{font:600 11px "Source Sans 3";font-style:normal;color:#aeb6c2;padding:7px 4px;border-radius:7px;text-align:center}
+.nav i b{display:block;font-size:15px;margin-bottom:1px}
+.nav i.on{background:#0f766e;color:#fff}
+@media(max-width:560px){.nav{width:48px}.nav i{font-size:0}.nav i b{font-size:15px}}
+.main{flex:1;display:flex;flex-direction:column;padding:12px 14px;gap:10px;overflow:hidden}
+.crumb{font:700 15px Manrope,sans-serif;color:#1d232b;display:flex;gap:8px;align-items:center}
+.crumb small{font:400 12px "Source Sans 3";color:#6b7380}
+.mockt{position:absolute;right:10px;bottom:8px;font-size:11px;color:#8a919c;background:#ffffffcc;padding:1px 6px;border-radius:4px;pointer-events:none}
+.a{opacity:0;transform:translateY(8px);animation:rise .45s ease forwards;animation-delay:var(--d,0s)}
+@keyframes rise{to{opacity:1;transform:none}}
+.ping{animation:rise .45s ease forwards,ping 1.6s ease 2;animation-delay:var(--d,0s),calc(var(--d,0s) + .5s)}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(217,72,15,.55)}100%{box-shadow:0 0 0 10px rgba(217,72,15,0)}}
+.pane{background:#fff;border:1px solid #dde1e6;border-radius:9px;padding:8px 10px}
+.sb{display:flex;gap:8px;align-items:center;background:#fff;border:1.5px solid #0f766e;border-radius:8px;padding:6px 10px;font:13px "Fira Code",monospace}
+.sb .lbl{font:600 12px "Source Sans 3";color:#6b7380}
+.type{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;width:0;animation:typ var(--t,1.6s) steps(var(--n)) forwards;animation-delay:var(--d,0s);border-right:2px solid #0f766e}
+@keyframes typ{to{width:calc(var(--n) * 1ch)}}
+.row{display:flex;gap:8px;align-items:stretch}.row .logs{flex:1}
+.facets{width:170px;flex:none;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.facets h5{margin:0;font:700 11px "Source Sans 3";text-transform:uppercase;letter-spacing:.06em;color:#6b7380}
+.fv{display:flex;justify-content:space-between;gap:6px;padding:1px 4px;border-radius:4px}.fv.on{background:#d9f2ee;font-weight:700}
+.fv em{font-style:normal;color:#6b7380;font-variant-numeric:tabular-nums}
+.logs{flex:none;display:flex;flex-direction:column;gap:3px;font:12.5px/1.55 "Fira Code",monospace;overflow:hidden}
+.lr{display:grid;grid-template-columns:68px 54px 86px minmax(0,1fr);gap:6px;padding:3px 6px;border-radius:5px;background:#fff;border:1px solid #eceff2;white-space:nowrap;overflow:hidden}
+.lr span:last-child{overflow:hidden;text-overflow:ellipsis}
+.st{font:700 10.5px "Source Sans 3";text-transform:uppercase;padding:0 5px;border-radius:4px;text-align:center;align-self:center}
+.st.info{background:#dbeafe;color:#1e4fa3}.st.error{background:#fde2e1;color:#b42318}.st.warn{background:#fdf0d5;color:#9a5b00}.st.debug{background:#eceff2;color:#59626e}
+.json{font:13px/1.55 "Fira Code",monospace;white-space:pre;overflow:hidden}
+.json .kk{color:#0f766e}.json .vv{color:#9a3412}.json .hk{background:#ffe8d6;border-radius:3px;outline:1px solid #f3a06c}
+.tag{display:inline-block;font:600 12.5px "Source Sans 3";padding:1px 7px;border-radius:5px;background:#e7ecf1;color:#2f3742;margin:1px 2px}
+.tag.t{background:#d9f2ee;color:#0b5c55}.tag.o{background:#ffe8d6;color:#9a3412}.tag.r{background:#fde2e1;color:#b42318}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.wt{font:700 13px "Source Sans 3";color:#3c4450;margin-bottom:3px;display:flex;justify-content:space-between}
+.wt em{font-style:normal;font-weight:400;color:#6b7380}
+.qv{font:800 34px Manrope,sans-serif;color:#0f766e;line-height:1.1}.qv small{font:600 12px "Source Sans 3";color:#6b7380;display:block}
+.bar{height:14px;border-radius:3px;background:#0f766e;transform-origin:left;transform:scaleX(0);animation:grow .8s ease forwards;animation-delay:var(--d,0s)}
+@keyframes grow{to{transform:none}}@keyframes grow2{to{transform:scaleY(1)}}
+.tl{display:grid;grid-template-columns:130px 1fr 50px;gap:6px;align-items:center;font-size:13px;margin:5px 0}
+.tl span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:#3c4450}
+svg.ch{width:100%;height:auto;display:block}
+.draw{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw 1.8s ease forwards;animation-delay:var(--d,0s)}
+@keyframes draw{to{stroke-dashoffset:0}}
+.fld{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.fld>b{font-weight:600;color:#4a525e}
+.inp{background:#fff;border:1px solid #cfd5dc;border-radius:6px;padding:5px 9px;font:13px "Fira Code",monospace;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.btn{display:inline-block;background:#0f766e;color:#fff;font:700 12px "Source Sans 3";padding:4px 10px;border-radius:6px}
+.btn.g{background:#e7ecf1;color:#2f3742}
+.proc{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid #dde1e6;border-left:4px solid #0f766e;border-radius:7px;padding:7px 10px;font-size:14px;margin:4px 0}
+.proc b{min-width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#d9f2ee;color:#0b5c55;font-size:12px}
+.proc em{margin-left:auto;font-style:normal;font-size:12px;color:#6b7380}
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}
+.fb{background:#fff;border:1.5px solid #cfd5dc;border-radius:9px;padding:6px 8px;text-align:center;min-width:76px}
+.fb b{display:block;font:700 12.5px Manrope,sans-serif}.fb.t{border-color:#0f766e}.fb.o{border-color:#d9480f}.fb.p{border-color:#7c5cc4}
+.arr{color:#8a919c;font-weight:700}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{text-align:left;color:#6b7380;font-weight:600;border-bottom:1px solid #dde1e6;padding:4px}.tbl td{border-bottom:1px solid #eef0f3;padding:4px;vertical-align:top}
+.flame{display:flex;flex-direction:column;gap:4px;font:12.5px "Source Sans 3"}
+.sp{height:24px;border-radius:4px;color:#fff;padding:0 6px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;transform-origin:left;transform:scaleX(0);animation:grow .6s ease forwards;animation-delay:var(--d,0s)}
+.warnbox{background:#fff5eb;border:1px solid #f3a06c;border-radius:8px;padding:8px 11px;font-size:14px;color:#7c2d12}
+.okbox{background:#e8f7f4;border:1px solid #7fcdc2;border-radius:8px;padding:8px 11px;font-size:14px;color:#0b5c55}
+/* terms */
+.terms{position:absolute;inset:16px;display:grid;align-content:center;gap:14px;z-index:3;background:#1b1612}
+.terms h3{font-size:clamp(22px,2.6vw,30px);color:#fff}.terms h3 small{display:block;font:600 14px "Source Sans 3";color:#ff8a4c;margin-bottom:4px;letter-spacing:.02em}
+.terms p.why{margin:0;color:#d9cbbb;max-width:80ch}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.term{background:#261f19;border:1px solid #3a3129;border-radius:12px;padding:12px 14px;display:grid;gap:6px;opacity:0;transform:translateY(12px) scale(.98);animation:rise .55s ease forwards;animation-delay:var(--d)}
+.term b{font:800 17px Manrope,sans-serif;color:#ffb48a;display:flex;gap:8px;align-items:center}
+.term b i{font-style:normal;width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#3a2a1e;font-size:15px}
+.term span{font-size:15px;line-height:1.45;color:#efe6dc}
+.term em{font-size:13.5px;font-style:normal;color:#b5aa9d;border-top:1px dashed #3a3129;padding-top:6px}
+@media(max-width:900px){.terms{position:relative;inset:auto;grid-column:1/-1}}
+/* arrows */
+svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}
+svg.links path{fill:none;stroke:#ff8a4c;stroke-width:2.2;stroke-dasharray:6 5;animation:dash 1s linear infinite;filter:drop-shadow(0 0 3px rgba(255,138,76,.6))}
+svg.links circle{fill:#ff8a4c}
+@keyframes dash{to{stroke-dashoffset:-22}}
+@media(max-width:900px){svg.links{display:none}}
+.capbar{padding:12px 16px;border-top:1px solid #3a3129;display:grid;gap:10px}
+.cap{font-size:clamp(16px,1.7vw,19px);font-weight:600;line-height:1.42;min-height:2.9em}
+.cap.fresh{animation:rise .5s ease}
+.prog{height:4px;background:#3a3129;border-radius:2px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:#ff8a4c}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:700 15px "Source Sans 3",sans-serif;min-height:44px;padding:0 15px;border-radius:10px;border:1px solid #4a3f35;background:#261f19;color:#f1ebe3;cursor:pointer}
+button:hover{border-color:#ff8a4c}button:focus-visible{outline:3px solid #ff8a4c;outline-offset:2px}
+#play{background:#ff8a4c;color:#2a1306;border-color:#ff8a4c;min-width:92px}
+.chaps{display:flex;flex-wrap:wrap;gap:6px}
+.chaps button{min-height:34px;font-size:13px;padding:0 11px;border-radius:99px}
+.chaps button.on{background:#ff8a4c;color:#2a1306;border-color:#ff8a4c}
+.dots{display:flex;gap:4px;flex-wrap:wrap}.dots i{width:18px;height:6px;border-radius:3px;background:#3a3129;cursor:pointer}.dots i.on{background:#ff8a4c}.dots i.done{background:#7a5038}
+/* cheat sheet */
+.cheat{display:grid;gap:28px}
+.cheat h2{font-size:clamp(28px,3.4vw,40px)}
+.cheat>p{margin:-14px 0 0;color:var(--soft);max-width:70ch}
+.cs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;overflow-x:auto}
+.card h3{font-size:20px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+.card h3 i{font-style:normal;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:color-mix(in srgb,var(--acc) 15%,transparent);font-size:16px}
+.card table{width:100%;border-collapse:collapse;font-size:15px}
+.card th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:5px 6px;border-bottom:1px solid var(--line)}
+.card td{padding:6px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent);vertical-align:top}
+.card code,.cheat code{font:13.5px "Fira Code",monospace;background:color-mix(in srgb,var(--acc) 10%,transparent);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.card pre{margin:0;font:13px/1.55 "Fira Code",monospace;background:#1b1612;color:#f1ebe3;padding:12px 14px;border-radius:10px;overflow-x:auto;white-space:pre}
+.card ul{margin:0;padding-left:20px}.card li{margin:4px 0}
+.card .do{color:var(--teal);font-weight:700}.card .dont{color:var(--acc);font-weight:700}
+.foot{color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <h1>Datadog for developers: <span>log line → dashboard</span></h1>
+  <p>Code on the left, what it becomes in the Datadog UI on the right. 11 chapters, each opening with its key terms, plus a full cheat sheet below. Screens are illustrative mockups, not real screenshots; labels follow Datadog's UI names.</p>
+</header>
+<section class="band" style="padding-top:12px">
+  <div class="player">
+    <div class="phead"><span class="chip" id="chip"></span><span class="stepn" id="stepn"></span></div>
+    <div class="stage" id="stage">
+      <div class="code"><div class="ctab"><i></i><span id="cfile"></span><span class="lang" id="clang"></span></div><div class="cbody" id="cbody"></div></div>
+      <div class="ui" id="ui"></div>
+      <div class="terms" id="terms" hidden></div>
+      <svg class="links" id="links" aria-hidden="true"></svg>
+    </div>
+    <div class="capbar">
+      <div class="cap" id="cap" aria-live="polite"></div>
+      <div class="prog"><i id="prog"></i></div>
+      <div class="ctl"><button id="prev" aria-label="Previous step">◀</button><button id="play">Pause</button><button id="next" aria-label="Next step">▶</button><button id="restart">Restart</button><button id="speed" aria-label="Playback speed">1×</button><div class="dots" id="dots"></div></div>
+      <div class="chaps" id="chaps"></div>
+    </div>
+  </div>
+</section>
+<section class="band cheat">
+  <h2>Datadog cheat sheet for developers</h2>
+  <p>Everything from the player on one page. Keep it open next to Datadog until the syntax becomes muscle memory.</p>
+  <div class="cs">
+    <div class="card"><h3><i>🔍</i>Log search syntax</h3><table><tr><th>You want</th><th>Write</th></tr>
+      <tr><td>A tag (no @)</td><td><code>service:orders-api env:prod</code></td></tr>
+      <tr><td>An attribute</td><td><code>@order.side:BUY</code></td></tr>
+      <tr><td>Status</td><td><code>status:(error OR warn)</code></td></tr>
+      <tr><td>Number compare (needs a measure)</td><td><code>@order.amount:&gt;=100000</code></td></tr>
+      <tr><td>Range</td><td><code>@http.status_code:[500 TO 599]</code></td></tr>
+      <tr><td>Exclude</td><td><code>-@account.id:ACC-TEST*</code></td></tr>
+      <tr><td>Wildcard</td><td><code>@error.kind:Payment*</code></td></tr>
+      <tr><td>Exact phrase in message</td><td><code>"payment declined"</code></td></tr>
+      <tr><td>Attribute exists</td><td><code>@order.id:*</code></td></tr>
+      <tr><td>Boolean</td><td><code>A AND (B OR C) NOT D</code>; AND is implicit; operators in CAPITALS</td></tr>
+    </table></div>
+    <div class="card"><h3><i>∿</i>Metric query anatomy</h3><pre>sum:orders.placed{env:prod,service:orders-api} by {side}.as_count()
+└┬┘ └─────┬─────┘ └──────────┬───────────┘    └──┬──┘ └────┬─────┘
+ │        │                  │                   │         └ modifier
+ │        │                  │                   └ group by → one series each
+ │        │                  └ scope: filter by tags
+ │        └ metric name
+ └ space aggregation: avg | sum | min | max (across hosts/pods)</pre>
+      <table style="margin-top:10px"><tr><th>Handy additions</th><th>Example</th></tr>
+      <tr><td>Totals, not per-second</td><td><code>.as_count()</code> / <code>.as_rate()</code></td></tr>
+      <tr><td>Force bucket size</td><td><code>.rollup(sum, 3600)</code></td></tr>
+      <tr><td>Fill gaps</td><td><code>.fill(zero)</code></td></tr>
+      <tr><td>Percentile (distributions)</td><td><code>p95:orders.amount{*}</code></td></tr>
+      <tr><td>Error rate %</td><td><code>a / b * 100</code> as a formula</td></tr>
+      <tr><td>Compare with last week</td><td><code>week_before(a)</code></td></tr>
+      <tr><td>Anomaly band</td><td><code>anomalies(a, 'basic', 2)</code></td></tr>
+      <tr><td>Top N</td><td><code>top(a, 5, 'sum', 'desc')</code></td></tr></table></div>
+    <div class="card"><h3><i>{ }</i>Logging so Datadog can use it (Java)</h3><ul>
+      <li><span class="do">Do</span> log JSON: <code>LogstashEncoder</code> in <code>logback-spring.xml</code>.</li>
+      <li><span class="do">Do</span> put facts in fields: <code>kv("duration_ms", ms)</code>, <code>entries(Map.of("order", …))</code>, MDC for request-wide IDs.</li>
+      <li><span class="do">Do</span> set <code>DD_SERVICE</code>, <code>DD_ENV</code>, <code>DD_VERSION</code>; keep <code>dd.logs.injection</code> on for trace IDs.</li>
+      <li><span class="do">Do</span> use standard names: <code>error.kind</code>, <code>error.message</code>, <code>error.stack</code>, <code>http.status_code</code>, <code>duration</code>.</li>
+      <li><span class="do">Do</span> pass the exception as the last argument to <code>log.error</code>.</li>
+      <li><span class="dont">Don't</span> concatenate values into the message text.</li>
+      <li><span class="dont">Don't</span> log secrets, tokens or full PII; mask them, or use Sensitive Data Scanner.</li>
+      <li><span class="dont">Don't</span> log in tight loops at INFO; that's what metrics are for.</li></ul></div>
+    <div class="card"><h3><i>⬇</i>Ingest vs index vs keep</h3><table><tr><th>Stage</th><th>What it means</th><th>Lever</th></tr>
+      <tr><td>Ingested</td><td>Sent to Datadog: pipelines, Live Tail, metrics, archives</td><td>What the Agent sends (filter at source)</td></tr>
+      <tr><td>Indexed</td><td>Searchable in the Log Explorer, usable by log monitors and widgets</td><td>Index filters (first match wins), exclusion filters (sampling %)</td></tr>
+      <tr><td>Retained</td><td>How long it stays searchable</td><td>Index retention; Flex tier for months</td></tr>
+      <tr><td>Archived</td><td>Copied to your S3 / GCS / Azure</td><td>Rehydrate a time range on demand</td></tr>
+      <tr><td>Metric-ised</td><td>Counted or measured before exclusion</td><td>Generate Metrics: 15 months, 10 s points</td></tr></table></div>
+    <div class="card"><h3><i>📈</i>Which signal for which question?</h3><table><tr><th>Question</th><th>Use</th></tr>
+      <tr><td>How many / how fast / how much, over time</td><td>Custom metric (Micrometer / DogStatsD)</td></tr>
+      <tr><td>Same, but only visible in logs you can't change</td><td>Log-based metric</td></tr>
+      <tr><td>What exactly happened to this order?</td><td>Logs (search by <code>@order.id</code>)</td></tr>
+      <tr><td>Where did the time go?</td><td>Trace / flame graph</td></tr>
+      <tr><td>Are we meeting our promise?</td><td>SLO</td></tr>
+      <tr><td>Wake someone up</td><td>Monitor (metric first; log monitors for rare events)</td></tr></table></div>
+    <div class="card"><h3><i>📊</i>Metric types</h3><table><tr><th>Type</th><th>Use for</th><th>Java</th></tr>
+      <tr><td>Count</td><td>Things that happen (orders, retries)</td><td><code>Counter</code> / <code>incrementCounter</code></td></tr>
+      <tr><td>Gauge</td><td>Current level (queue depth, open positions)</td><td><code>Gauge</code> / <code>gauge</code></td></tr>
+      <tr><td>Histogram</td><td>Per-host stats (avg, median, max, p95)</td><td><code>recordHistogramValue</code></td></tr>
+      <tr><td>Distribution</td><td>Global percentiles across pods (latency, amounts)</td><td><code>recordDistributionValue</code></td></tr></table>
+      <p style="margin:10px 0 0">Cost = number of unique tag combinations. Tag by side, status, region, endpoint. Never by order ID, user ID or timestamp.</p></div>
+    <div class="card"><h3><i>▦</i>Dashboard widgets: when to use which</h3><table><tr><th>Widget</th><th>Best for</th></tr>
+      <tr><td>Query value</td><td>One headline number (orders today, error rate)</td></tr>
+      <tr><td>Timeseries</td><td>Trends; bars for counts, lines for rates and latency</td></tr>
+      <tr><td>Top list</td><td>Worst N: endpoints, error kinds, accounts</td></tr>
+      <tr><td>Table</td><td>Several measures side by side per group</td></tr>
+      <tr><td>Heatmap / distribution</td><td>Latency spread, not just an average</td></tr>
+      <tr><td>Log stream</td><td>Live errors under the graphs</td></tr>
+      <tr><td>SLO / monitor summary</td><td>Health at a glance</td></tr>
+      <tr><td>Note</td><td>Runbook links, owner, what "bad" looks like</td></tr></table>
+      <p style="margin:10px 0 0">Add template variables (<code>$env</code>, <code>$service</code>) and use them in every query.</p></div>
+    <div class="card"><h3><i>◉</i>Monitor message template</h3><pre>{{#is_alert}}
+🚨 {{service.name}}: {{value}} failed orders (threshold {{threshold}})
+What it means: customers can't place orders
+First check: risk-api latency, payment gateway status
+Runbook: https://wiki.example/runbooks/orders-failed
+@slack-orders-oncall @pagerduty-orders
+{{/is_alert}}
+{{#is_warning}}⚠ {{service.name}} trending up: {{value}}{{/is_warning}}
+{{#is_recovery}}✅ {{service.name}} recovered{{/is_recovery}}</pre>
+      <ul style="margin-top:10px"><li>Group by <code>service</code> or <code>host</code> for one alert per group (multi alert).</li><li>Set a recovery threshold to stop flapping; decide on no-data alerts.</li><li>Use downtimes for planned maintenance, not by editing thresholds.</li></ul></div>
+    <div class="card"><h3><i>⇶</i>Pipelines in one minute</h3><ul>
+      <li>JSON logs are parsed automatically; plain text needs a <b>Grok parser</b>.</li>
+      <li>Processors run top to bottom; later ones see attributes made by earlier ones.</li>
+      <li>Remappers fix names: <b>status</b> (from level), <b>date</b>, <b>service</b>, <b>attribute</b> (<code>stack_trace → error.stack</code>).</li>
+      <li>Category and arithmetic processors add derived fields (<code>amount_band</code>, <code>duration_s</code>).</li>
+      <li>Changes apply to new logs only. Test with the processor's sample preview first.</li></ul></div>
+    <div class="card"><h3><i>💸</i>Cost hygiene checklist</h3><ul>
+      <li>Exclude 100% of health checks and readiness probes from indexes.</li>
+      <li>Sample DEBUG and chatty INFO with exclusion filters; generate metrics from them first.</li>
+      <li>Put long-retention, rarely queried logs in Flex or archives, not Standard.</li>
+      <li>Set index daily quotas, and a monitor on <code>datadog.estimated_usage.logs.ingested_events</code>.</li>
+      <li>Watch Metrics Summary for high-cardinality tags; remove unused tags.</li></ul></div>
+    <div class="card"><h3><i>⇄</i>Everyday shortcuts in the UI</h3><ul>
+      <li>Click any graph point → <b>View related logs / traces</b>; the time window carries over.</li>
+      <li>In a log → <b>View trace</b> (needs <code>dd.trace_id</code>); in a trace → <b>Logs</b> tab.</li>
+      <li><b>Live Tail</b> to watch a deploy roll out; <b>Patterns</b> to spot a new message type.</li>
+      <li><b>Saved views</b> for searches you repeat; share the URL, which includes the query and time.</li>
+      <li><b>Export</b> any Log Explorer graph to a dashboard, monitor or metric.</li>
+      <li><b>Notebooks</b> for incident write-ups with live graphs.</li></ul></div>
+  </div>
+  <p class="foot">Screens in the player are illustrative mockups drawn for learning, not screenshots; menu names follow Datadog's UI but layouts differ. Examples use made-up services and values. Check your organisation's Datadog site, plan and retention settings, which can differ.</p>
+</section>
+<script>
+{
+// ===== mock UI helpers =====
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const NAV=[['Logs','≡'],['APM','⟿'],['Metrics','∿'],['Dashboards','▦'],['Monitors','◉'],['Notebooks','✎']];
+const win=(nav,crumb,sub,body)=>'<div class="nav">'+NAV.map(([n,g])=>'<i class="'+(n===nav?'on':'')+'"><b>'+g+'</b>'+n+'</i>').join('')+'</div><div class="main"><div class="crumb">'+crumb+(sub?' <small>'+sub+'</small>':'')+'</div>'+body+'</div><div class="mockt">Illustrative mockup</div>';
+const D=(d,cls,html,k,style)=>'<div class="a '+(cls||'')+'" style="--d:'+d+'s;'+(style||'')+'"'+(k?' data-k="'+k+'"':'')+'>'+html+'</div>';
+const S=(d,cls,html,k)=>'<span class="a '+(cls||'')+'" style="--d:'+d+'s;display:inline-block"'+(k?' data-k="'+k+'"':'')+'>'+html+'</span>';
+const search=(q,d,k,lbl)=>D(d||0,'sb',(lbl?'<span class="lbl">'+lbl+'</span>':'<span class="lbl">Search</span>')+'<span class="type" style="--n:'+q.length+';--d:'+((d||0)+.3)+'s;--t:'+Math.min(2.4,q.length*.04+.4)+'s">'+esc(q)+'</span>',k||'q');
+const facets=(groups,d)=>'<div class="facets">'+groups.map((g,gi)=>D((d||0)+gi*.15,'','<h5>'+g[0]+'</h5>'+g[1].map(v=>'<div class="fv'+(v[2]?' on':'')+'"'+(v[3]?' data-k="'+v[3]+'"':'')+'><span>'+esc(v[0])+'</span><em>'+v[1]+'</em></div>').join(''),g[2])).join('')+'</div>';
+const logs=(rows,d)=>'<div class="logs">'+rows.map((r,i)=>D((d||0)+i*.12,'lr','<span>'+r[0]+'</span><span class="st '+r[1]+'">'+r[1]+'</span><span>'+r[2]+'</span><span>'+esc(r[3])+'</span>',r[4])).join('')+'</div>';
+function json(obj,hk,d,ind){ind=ind||0;const pad='  '.repeat(ind);const keys=Object.keys(obj);let out='';keys.forEach((k,i)=>{const v=obj[k];const comma=i<keys.length-1?',':'';const hit=(hk||[]).includes(k);const kk='<span class="kk'+(hit?' hk':'')+'"'+(hit?' data-k="j-'+k+'"':'')+'>"'+k+'"</span>: ';if(v&&typeof v==='object'&&!Array.isArray(v)){out+=pad+'  '+kk+'{\n'+json(v,hk,d,ind+1)+pad+'  }'+comma+'\n'}else out+=pad+'  '+kk+'<span class="vv">'+esc(JSON.stringify(v))+'</span>'+comma+'\n'});return ind===0?D(d||0,'json pane','{\n'+out+'}'):out}
+const tags=(list,d)=>D(d||0,'',list.map(t=>'<span class="tag '+(t[1]||'')+'"'+(t[2]?' data-k="'+t[2]+'"':'')+'>'+esc(t[0])+'</span>').join(''));
+function chart(series,opts){opts=opts||{};const W=420,H=opts.h||120;let max=0;series.forEach(s=>s.v.forEach(x=>{if(x>max)max=x}));max=opts.max||max*1.15||1;const n=series[0].v.length;let g='<svg class="ch" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">';for(let i=1;i<4;i++)g+='<line x1="0" x2="'+W+'" y1="'+(H*i/4)+'" y2="'+(H*i/4)+'" stroke="#eceff2"/>';
+ if(opts.th!=null){const y=H-opts.th/max*H;g+='<line x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#d92d20" stroke-dasharray="5 4" stroke-width="1.5"/><text x="'+(W-4)+'" y="'+(y-4)+'" font-size="11" text-anchor="end" fill="#d92d20" font-family="Source Sans 3">alert > '+opts.th+'</text>'}
+ if(opts.warn!=null){const y=H-opts.warn/max*H;g+='<line x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#d98a00" stroke-dasharray="5 4" stroke-width="1.5"/>'}
+ series.forEach((s,si)=>{if(s.bars){const bw=W/n;s.v.forEach((x,i)=>{const h=x/max*H;g+='<rect x="'+(i*bw+bw*.15+(s.off||0)*bw*.35)+'" y="'+(H-h)+'" width="'+(bw*(s.w||.7))+'" height="'+h+'" fill="'+s.c+'" style="transform-origin:0 '+H+'px;transform:scaleY(0);animation:grow2 .6s ease forwards;animation-delay:'+((opts.d||0)+i*.03)+'s"/>'})}else{const pts=s.v.map((x,i)=>(i*W/(n-1)).toFixed(1)+','+(H-x/max*H).toFixed(1)).join(' ');g+='<polyline class="draw" style="--d:'+((opts.d||0)+si*.3)+'s" points="'+pts+'" fill="none" stroke="'+s.c+'" stroke-width="'+(s.sw||2)+'"'+(s.dash?' stroke-dasharray="4 4"':'')+'/>'}});
+ return g+'</svg>'+(opts.legend?'<div style="display:flex;gap:10px;font-size:11.5px;color:#4a525e;flex-wrap:wrap">'+series.map(s=>'<span><i style="display:inline-block;width:10px;height:3px;background:'+s.c+';vertical-align:middle;margin-right:4px"></i>'+s.n+'</span>').join('')+'</div>':'')}
+const wave=(n,base,amp,seed,spike)=>Array.from({length:n},(_,i)=>Math.max(0,base+amp*Math.sin(i*.55+seed)+amp*.5*Math.sin(i*1.7+seed*2)+(spike&&i>=spike[0]&&i<=spike[1]?spike[2]:0)));
+const widget=(title,inner,d,k,sub,extra)=>D(d,'pane'+(extra?' '+extra:''),'<div class="wt">'+title+(sub?'<em>'+sub+'</em>':'')+'</div>'+inner,k);
+const toplist=(items,d)=>{const max=Math.max(...items.map(x=>x[1]));return items.map((x,i)=>'<div class="tl"><span>'+esc(x[0])+'</span><div class="bar" style="--d:'+((d||0)+i*.1)+'s;width:'+(x[1]/max*100)+'%;background:'+(x[2]||'#0f766e')+'"></div><span>'+x[1].toLocaleString('en-IN')+'</span></div>').join('')};
+const fld=(lab,val,k,d,mono)=>D(d,'fld','<b>'+lab+'</b><div class="inp"'+(mono===false?' style="font-family:Source Sans 3"':'')+'>'+val+'</div>',k);
+const proc=(n,name,info,d,k)=>D(d,'proc','<b>'+n+'</b><span>'+name+'</span><em>'+info+'</em>',k);
+const fb=(t,s,cls,d,k)=>D(d,'fb '+(cls||''),'<b>'+t+'</b>'+(s||''),k);
+const arr=d=>S(d,'arr','→');
+const tbl=(head,rows,d,k)=>D(d,'pane','<table class="tbl"><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map((r,i)=>'<tr class="a" style="--d:'+((d||0)+.2+i*.12)+'s"'+(r.k?' data-k="'+r.k+'"':'')+'>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table>',k);
+const CH=['The big picture','Logging for Datadog','Pipelines & parsing','Search: facets & queries','Indexes & retention','Logs → metrics','Custom metrics','Dashboards','Monitors','APM & traces','Pro workflow'];
+const LOGROWS=[['14:32:07','info','orders-api','Order placed order.id=ORD-88412'],['14:32:07','info','orders-api','Validated order.id=ORD-88412'],['14:32:08','error','orders-api','Payment failed'],['14:32:08','info','risk-api','Margin check ok'],['14:32:09','warn','orders-api','Retrying payment (attempt 2)'],['14:32:09','info','orders-api','Order placed order.id=ORD-88413']];
+const STEPS=[
+// ================= 0 BIG PICTURE =================
+{ch:0,terms:1,why:"Datadog is one place for three kinds of telemetry from your app: logs, metrics and traces. Your JVM already runs the Datadog Java agent, and the Datadog Agent on the host ships everything. The rest of this course is about using what arrives.",items:[
+['⛭','Datadog Agent','A process on each host or pod that tails log files, listens for metrics on port 8125 (DogStatsD) and traces on 8126, and forwards them to Datadog.','The local post office for all your telemetry.'],
+['☕','dd-java-agent','The Java tracer jar attached with -javaagent. It auto-instruments Spring, JDBC, Kafka and HTTP clients to create traces, and puts trace IDs into your logs.','A flight recorder clipped onto your JVM.'],
+['🏷','Tags','key:value labels like env:prod or service:orders-api on every log, metric and trace. Everything in the UI is filtered and grouped by tags.','Labels on every parcel so you can sort them later.'],
+['🔗','Unified service tagging','The same three tags (env, service, version) set everywhere, via DD_ENV, DD_SERVICE and DD_VERSION, so logs, metrics and traces link up automatically.','One employee ID used on every form.'],
+['📦','Logs · metrics · traces','Logs: individual events with text and attributes. Metrics: numbers over time, cheap to keep for 15 months. Traces: the path of one request across services.','Diary entries, a fitness tracker, and a GPS trail.']]},
+{ch:0,file:'start-orders.sh',lang:'bash',cap:"Your service already starts with the Datadog Java agent. These -D flags set the tags that every log, metric and trace carries, and turn on trace IDs inside your logs.",
+code:['# How the service starts (the jar you already have)','java -javaagent:/opt/datadog/dd-java-agent.jar \\','  -Ddd.service=orders-api \\','  -Ddd.env=prod \\','  -Ddd.version=2.4.1 \\','  -Ddd.logs.injection=true \\','  -Ddd.tags=team:margin,region:in-chennai \\','  -jar orders-api.jar','','# On the host: /etc/datadog-agent/datadog.yaml','logs_enabled: true','apm_config:','  enabled: true'],hl:[2,3,4,5],
+links:[[2,'t-service'],[3,'t-env'],[4,'t-version'],[5,'b-logs']],
+ui:()=>win('','How data reaches Datadog','',`<div class="flow" style="margin-top:6px">${fb('orders-api.jar','<span style="font-size:11.5px">+ dd-java-agent</span>','o',.2)}${arr(.5)}${fb('Datadog Agent','<span style="font-size:11.5px">tails log file<br>:8125 metrics · :8126 traces</span>','t',.6)}${arr(.9)}${fb('Datadog','<span style="font-size:11.5px">your org</span>','p',1)}</div>
+<div class="grid3" style="margin-top:6px">${D(1.3,'pane','<div class="wt">Logs</div>'+logs(LOGROWS.slice(0,3),1.4).replace('class="logs"','class="logs" style="font-size:10.5px"'),'b-logs')}${D(1.5,'pane','<div class="wt">Metrics</div>'+chart([{v:wave(24,40,12,1),c:'#0f766e'}],{h:110,d:1.6}))}${D(1.7,'pane','<div class="wt">Traces (APM)</div><div class="flame">'+[['#5b6cd6',100,'POST /orders'],['#0f766e',82,'orders.place'],['#d9480f',58,'risk-api /margin']].map((s,i)=>'<div class="sp" style="--d:'+(1.8+i*.15)+'s;background:'+s[0]+';width:'+s[1]+'%">'+s[2]+'</div>').join('')+'</div>')}</div>
+${D(2,'pane','<div class="wt">Every event carries these tags</div>'+tags([['service:orders-api','o','t-service'],['env:prod','o','t-env'],['version:2.4.1','o','t-version'],['team:margin','t'],['region:in-chennai','t'],['host:ip-10-4-2-17','']]))}
+${D(2.3,'okbox','Same tags everywhere → click from a metric to its logs, from a log to its trace.')}`)},
+{ch:0,file:'deployment.yaml',lang:'env / k8s',cap:"With env, service and version set the same way everywhere, Datadog stitches it all together: the service page shows requests, errors and latency, version markers show deployments, and one click opens that service's logs.",
+code:['# The same three tags, as environment variables','DD_ENV=prod','DD_SERVICE=orders-api','DD_VERSION=2.4.1','','# Kubernetes: label the pod, the Agent picks them up','metadata:','  labels:','    tags.datadoghq.com/env: prod','    tags.datadoghq.com/service: orders-api','    tags.datadoghq.com/version: 2.4.1'],hl:[1,2,3],
+links:[[1,'env-pill'],[2,'svc-name'],[3,'ver-mark']],
+ui:()=>win('APM','<span data-k="svc-name" class="a" style="--d:.2s">orders-api</span>','service page',`${D(.3,'',tags([['env:prod','o','env-pill'],['version:2.4.1','t'],['team:margin','']]))}
+<div class="grid3">${widget('Requests',chart([{v:wave(30,60,10,2),c:'#5b6cd6'}],{h:80,d:.6}),.5,'','/s')}${widget('Errors',chart([{v:wave(30,3,1.5,3,[20,23,8]),c:'#d92d20'}],{h:80,d:.8}),.7,'','%')}${widget('Latency p95',chart([{v:wave(30,180,30,4,[18,30,-40]),c:'#0f766e'}],{h:80,d:1}),.9,'','ms')}</div>
+${D(1.3,'pane','<div class="wt">Deployments</div><div style="position:relative;height:34px;background:#f4f5f7;border-radius:6px"><div style="position:absolute;left:58%;top:0;bottom:0;width:2px;background:#7c5cc4"></div><span class="tag" style="position:absolute;left:52%;top:6px;background:#ece6fb;color:#5b3fa8" data-k="ver-mark">v2.4.1 deployed 14:10</span><span class="tag" style="position:absolute;left:6%;top:6px">v2.4.0</span></div>')}
+${D(1.6,'pane','<div class="wt">Related</div><span class="btn g">Logs · 1,284</span> <span class="btn g">Traces · 9,912</span> <span class="btn g">Infrastructure · 6 pods</span> <span class="btn g">Monitors · 4</span>')}`)},
+// ================= 1 LOGGING =================
+{ch:1,terms:1,why:"Datadog can only filter, group and graph what it sees as named fields. A plain text line is one long string; a JSON log is a set of named attributes. Switching to structured logs is the single biggest upgrade you can make.",items:[
+['{ }','Structured (JSON) log','Each log line is a JSON object. Datadog parses it automatically, so every key becomes an attribute you can search, facet and graph.','A form with labelled boxes instead of a handwritten note.'],
+['@','Attribute','A field inside the log, like order.amount or http.status_code. In search you prefix it with @, for example @order.amount:>100000.','One labelled box on the form.'],
+['🧵','MDC','Mapped Diagnostic Context: per-thread key/values (requestId, accountId) that logback adds to every line logged while handling that request.','A name badge everyone in the request wears.'],
+['★','Reserved attributes','Names Datadog treats specially: status (from level), service, message, timestamp, host and the trace IDs. They drive colours, filters and linking.','The fields every form must have.'],
+['⚠','Standard error attributes','error.kind, error.message and error.stack. Using them lets Error Tracking group exceptions and display stack traces properly.','Filing a bug in the agreed template.']]},
+{ch:1,file:'OrderService.java',lang:'Java · before',cap:"A plain text log is one long string. You can full-text search it, but Datadog can't filter by amount, group by account, or graph the duration.",
+code:['// ❌ Before: facts glued into text','log.info("Order " + orderId + " placed for " + amount','         + " by " + accountId + " in " + ms + "ms");','','// What lands in the log file:','2026-12-16 14:32:07 INFO  [exec-7] OrderService -','  Order ORD-88412 placed for 250000 by ACC-7 in 42ms'],hl:[1,2],
+links:[[1,'msg-only'],[6,'warn']],
+ui:()=>win('Logs','Log Explorer','',`${search('service:orders-api',.2)}<div class="row">${logs([['14:32:07','info','orders-api','Order ORD-88412 placed for 250000 by ACC-7 in 42ms'],['14:32:07','info','orders-api','Order ORD-88413 placed for 8000 by ACC-12 in 38ms'],['14:32:08','info','orders-api','Order ORD-88414 placed for 1200000 by ACC-7 in 61ms']],.4)}</div>
+${D(1.2,'pane','<div class="wt">Log details <em>attributes</em></div><div class="json" data-k="msg-only">{\n  <span class="kk">"message"</span>: <span class="vv">"Order ORD-88412 placed for 250000 by ACC-7 in 42ms"</span>,\n  <span class="kk">"status"</span>: <span class="vv">"info"</span>,\n  <span class="kk">"service"</span>: <span class="vv">"orders-api"</span>\n}</div>')}
+${D(1.8,'warnbox','✗ amount, account and duration are buried in the text: no facets, no ranges, no graphs, no metrics.','warn')}`)},
+{ch:1,file:'logback-spring.xml',lang:'XML',cap:"Switch the appender to a JSON encoder. Each line becomes a JSON object that Datadog parses automatically: level becomes the status, and the Java agent adds dd.trace_id and dd.span_id.",
+code:['<configuration>','  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">','    <encoder class="net.logstash.logback.encoder.LogstashEncoder">','      <!-- static fields on every line -->','      <customFields>{"team":"margin"}</customFields>','    </encoder>','  </appender>','  <root level="INFO">','    <appender-ref ref="JSON"/>','  </root>','</configuration>','','<!-- pom.xml: net.logstash.logback:logstash-logback-encoder -->','<!-- writing to a file? point the Agent at it in conf.d -->'],hl:[2,4],
+links:[[2,'j-level'],[4,'j-team']],
+ui:()=>win('Logs','Log Explorer','one log, side panel',`${D(.2,'pane','<div class="wt">Raw line → parsed automatically</div>'+json({'@timestamp':'2026-12-16T14:32:07.412+05:30','level':'INFO','logger_name':'c.f.orders.OrderService','thread_name':'http-nio-8080-exec-7','message':'Order placed','team':'margin','dd.trace_id':'6842157093215749002','dd.span_id':'2290781423106153621','dd.service':'orders-api','dd.env':'prod'},['level','team','dd.trace_id'],.3).replace('class="a json pane"','class="json"'))}
+<div class="grid3">${D(1.4,'okbox','<b>level</b> → status <span class="st info">info</span>')}${D(1.6,'okbox','<b>message</b> → the log text')}${D(1.8,'okbox','<b>dd.trace_id</b> → "View trace" link')}</div>`)},
+{ch:1,file:'OrderService.java',lang:'Java · after',cap:"Now log the business facts as fields, not text. MDC adds account.id to every line in the request; entries() and kv() add order.* and duration_ms. Each becomes an attribute you can search, like @order.amount.",
+code:['import static net.logstash.logback.argument.StructuredArguments.*;','','MDC.put("account.id", accountId);  // every line in this request','try {','  log.info("Order placed",','      entries(Map.of("order", Map.of(','          "id", orderId,','          "side", side,','          "amount", amount))),','      kv("duration_ms", ms));','} finally {','  MDC.remove("account.id");','}'],hl:[2,7,8,9],
+links:[[2,'j-account.id'],[7,'j-side'],[8,'j-amount'],[9,'j-duration_ms']],
+ui:()=>win('Logs','Log Explorer','',`${search('service:orders-api "Order placed"',.1)}${logs([['14:32:07','info','orders-api','Order placed']],.3)}
+${D(.6,'pane','<div class="wt">Log details <em>attributes</em></div>'+json({message:'Order placed',status:'info',service:'orders-api','account.id':'ACC-7',order:{id:'ORD-88412',side:'BUY',amount:250000},duration_ms:42,dd:{trace_id:'6842…9002',span_id:'2290…3621'}},['account.id','side','amount','duration_ms'],.7).replace('class="a json pane"','class="json"'))}
+${D(1.6,'',tags([['@order.side:BUY','o'],['@order.amount:250000','o'],['@account.id:ACC-7','o'],['@duration_ms:42','o']]))}`)},
+{ch:1,file:'PaymentService.java',lang:'Java · errors',cap:"For errors: log at ERROR level, pass the exception as the last argument, and add error.kind and error.message. Datadog colours it red, and Error Tracking groups similar exceptions into one issue.",
+code:['try {','  paymentClient.charge(order);','} catch (PaymentException e) {','  log.error("Payment failed",','      kv("error.kind", e.getClass().getSimpleName()),','      kv("error.message", e.getMessage()),','      kv("order.id", order.id()),','      e);   // stack trace → "stack_trace" field','}'],hl:[3,4,5,7],
+links:[[3,'st-err'],[4,'j-kind'],[7,'stack']],
+ui:()=>win('Logs','Log Explorer','status:error',`${logs([['14:32:08','error','orders-api','Payment failed','st-err'],['14:32:11','error','orders-api','Payment failed']],.2)}
+${D(.6,'pane','<div class="wt">Log details</div>'+json({status:'error',message:'Payment failed','error.kind':'PaymentDeclinedException','error.message':'Issuer declined: insufficient funds','order.id':'ORD-88412'},['error.kind'],.7).replace('class="a json pane"','class="json"').replace('data-k="j-error.kind"','data-k="j-kind"')+'<div class="a" style="--d:1.2s;font:11.5px/1.45 Fira Code,monospace;background:#1d232b;color:#f5b7a8;border-radius:6px;padding:6px 8px;margin-top:6px" data-k="stack">PaymentDeclinedException: Issuer declined<br>&nbsp;&nbsp;at c.f.pay.PaymentClient.charge(PaymentClient.java:88)<br>&nbsp;&nbsp;at c.f.orders.OrderService.place(OrderService.java:142)</div>')}
+${D(1.7,'pane','<div class="wt">Error Tracking <em>grouped issue</em></div><b style="color:#b42318">PaymentDeclinedException</b> · 128 occurrences · first seen in v2.4.1 · 3 pods')}`)},
+// ================= 2 PIPELINES =================
+{ch:2,terms:1,why:"Every log passes through processing pipelines before it's stored. JSON logs need little work; legacy plain-text logs need parsing. Pipelines are also where you fix names so every team's logs look the same.",items:[
+['⇶','Pipeline','An ordered list of processors that runs on logs matching a filter, such as service:orders-api. Integration pipelines (Java, Nginx…) come pre-built.','An assembly line for one kind of parcel.'],
+['✂','Grok parser','Pattern rules that cut a plain-text line into attributes: %{word:level} pulls one word into the level attribute.','A stencil laid over a line of text.'],
+['↦','Remappers','Copy or rename attributes. The status remapper sets the log level, the date remapper sets the timestamp, the attribute remapper renames (stack_trace → error.stack).','Re-labelling boxes to the company standard.'],
+['🗂','Category & arithmetic','Processors that add derived attributes: a category like amount_band:large from queries, or duration_s computed from duration_ms.','A computed column in a spreadsheet.'],
+['📏','Standard attributes','Datadog\'s naming convention (http.status_code, network.client.ip, duration, error.*). Using them makes built-in views and integrations work automatically.','Speaking the same dialect as the tools.']]},
+{ch:2,file:'orders-pipeline.json',lang:'Logs Pipelines API',cap:"Pipelines run top to bottom. Your custom pipeline matches service:orders-api, then its processors parse the text, set the status and timestamp, rename fields to standard attributes, and add categories.",
+code:['{','  "name": "orders-api",','  "filter": { "query": "service:orders-api" },','  "processors": [','    { "type": "grok-parser", "source": "message", … },','    { "type": "status-remapper", "sources": ["level"] },','    { "type": "date-remapper", "sources": ["@timestamp"] },','    { "type": "attribute-remapper",','      "sources": ["stack_trace"], "target": "error.stack" },','    { "type": "category-processor", "target": "amount_band", … }','  ]','}'],hl:[2,4,5,7,9],
+links:[[2,'p-filter'],[4,'p1'],[5,'p2'],[7,'p4'],[9,'p5']],
+ui:()=>win('Logs','Pipelines','Logs › Configuration',`${D(.2,'pane','<div class="wt">Preprocessing for JSON logs <em>built-in</em></div><span style="font-size:12.5px;color:#6b7380">reads level, message, @timestamp, service</span>')}
+${D(.4,'pane','<div class="wt">Java <em>integration pipeline · source:java</em></div><span style="font-size:12.5px;color:#6b7380">multiline stack traces, common Java formats</span>')}
+${D(.6,'pane',`<div class="wt"><span>orders-api <span class="tag t" data-k="p-filter">filter: service:orders-api</span></span><em>custom · 5 processors</em></div>${proc(1,'Grok Parser: legacy text format','message → attributes',.8,'p1')}${proc(2,'Status Remapper','level',1,'p2')}${proc(3,'Date Remapper','@timestamp',1.2)}${proc(4,'Attribute Remapper','stack_trace → error.stack',1.4,'p4')}${proc(5,'Category Processor','amount_band',1.6,'p5')}`)}
+${D(1.9,'okbox','Order matters: a processor only sees attributes created by the ones above it.')}`)},
+{ch:2,file:'Grok parsing rule',lang:'Grok',cap:"For logs you can't switch to JSON, a Grok parser cuts the text into attributes. Paste a sample line, write the rule, and the preview shows exactly what gets extracted, including order.amount as a number.",
+code:['# Sample from an old jar that can\'t emit JSON:','# 2026-12-16 14:32:07 INFO [exec-7] OrderService - Order ORD-88412 amount=250000 side=BUY','','# Rule (one line in the UI, wrapped here):','legacy_order %{date("yyyy-MM-dd HH:mm:ss"):timestamp}','  %{word:level} \\[%{notSpace:thread}\\] %{notSpace:logger.name}','  - Order %{notSpace:order.id}','  amount=%{number:order.amount} side=%{word:order.side}'],hl:[5,6,7],
+links:[[5,'g-level'],[6,'g-id'],[7,'g-amount']],
+ui:()=>win('Logs','Grok Parser','orders-api pipeline › processor 1',`${D(.2,'pane','<div class="wt">Log samples</div><div class="inp" style="white-space:normal;font-size:11.5px">2026-12-16 14:32:07 INFO [exec-7] OrderService - Order ORD-88412 amount=250000 side=BUY</div>')}
+${D(.5,'pane','<div class="wt">Define parsing rules</div><div class="inp" style="white-space:normal;font-size:11.5px">legacy_order %{date("yyyy-MM-dd HH:mm:ss"):timestamp} %{word:level} \\[%{notSpace:thread}\\] %{notSpace:logger.name} - Order %{notSpace:order.id} amount=%{number:order.amount} side=%{word:order.side}</div>')}
+${D(.9,'pane','<div class="wt">Extracted <em>rule matched ✓</em></div>'+json({timestamp:1765875727000,level:'INFO',thread:'exec-7',logger:{name:'OrderService'},order:{id:'ORD-88412',amount:250000,side:'BUY'}},['level','id','amount'],1).replace('class="a json pane"','class="json"').replace('data-k="j-level"','data-k="g-level"').replace('data-k="j-id"','data-k="g-id"').replace('data-k="j-amount"','data-k="g-amount"'))}
+${D(1.6,'okbox','number → stored as a number, so @order.amount can become a measure with ranges.')}`)},
+{ch:2,file:'More processors',lang:'pipeline',cap:"Processors can add attributes you never logged: an amount band for easy filtering, seconds from milliseconds, the standard error.stack name. Pipeline changes apply to new logs only, not to logs already stored.",
+code:['# Category processor → amount_band','large   ←  @order.amount:>=1000000','medium  ←  @order.amount:[100000 TO 999999]','small   ←  *','','# Arithmetic processor','duration_s = @duration_ms / 1000','','# Attribute remapper','stack_trace  →  error.stack'],hl:[2,6,9],
+links:[[2,'j-amount_band'],[6,'j-duration_s'],[9,'j-stack']],
+ui:()=>win('Logs','Log Explorer','new attributes appear',`<div class="row">${facets([['Amount band',[['small',9120],['medium',4210,1],['large',318]],'']],.2)}<div style="flex:1">${D(.4,'pane','<div class="wt">Log details</div>'+json({message:'Order placed',order:{id:'ORD-88412',amount:250000},amount_band:'medium',duration_ms:42,duration_s:0.042,error:{stack:'(only on error logs)'}},['amount_band','duration_s','stack'],.5).replace('class="a json pane"','class="json"'))}</div></div>
+${D(1.4,'warnbox','Pipelines are not retroactive: logs stored before you added a processor keep their old shape.')}`)},
+// ================= 3 SEARCH =================
+{ch:3,terms:1,why:"Attributes become filterable and graphable only once you declare them as a facet (categories) or a measure (numbers). After that, the query syntax lets you slice everything.",items:[
+['☰','Facet','An attribute or tag set up for filtering and grouping, shown in the left panel with counts: @order.side, @http.status_code.','The filter checkboxes in an online shop.'],
+['📐','Measure','A numeric facet with a unit (ms, bytes…). Enables ranges like >100000 and maths like avg, p95 and sum.','The price slider in that shop.'],
+['#','Tag vs attribute','Tags (env, service, host, team) come from the Agent and tracer config: no @ in queries. Attributes come from the log content: searched with @.','The label on the parcel vs what\'s inside it.'],
+['⏵','Live Tail','A streaming view of logs as they arrive, before indexing, including logs that exclusion filters will later drop.','Watching the conveyor belt live.'],
+['🔖','Saved view','A saved combination of query, facets, columns and visualisation that your team can share.','A bookmark that remembers all your filters.']]},
+{ch:3,file:'Facets & measures',lang:'Log Explorer',cap:"Turn an attribute into a facet (to filter and group) or a measure (numbers with ranges and maths) right from the log side panel. Facets then appear on the left with live counts.",
+code:['# In the log side panel, click an attribute:','#   → "Create facet for @order.side"','','Facet    @order.side     type: string','Facet    @account.id     type: string','Measure  @order.amount   type: double','Measure  @duration_ms    type: integer   unit: millisecond','','# Create facets only for fields you filter or group by.','# Everything is still full-text searchable.'],hl:[3,5,6],
+links:[[3,'mk-facet'],[5,'mk-measure'],[6,'mk-dur']],
+ui:()=>win('Logs','Log Explorer','',`<div class="row" style="flex:1;min-height:0">${D(1.4,'facets',`<h5>Order side</h5><div class="fv" data-k="mk-facet"><span>BUY</span><em>8,412</em></div><div class="fv"><span>SELL</span><em>6,019</em></div><h5 style="margin-top:6px">Order amount</h5><div data-k="mk-measure" style="height:8px;border-radius:4px;background:linear-gradient(90deg,#d9f2ee,#0f766e);margin:4px 2px"></div><div class="fv"><span>1,200</span><em>4.8M</em></div><h5 style="margin-top:6px">Duration (ms)</h5><div data-k="mk-dur" style="height:8px;border-radius:4px;background:linear-gradient(90deg,#d9f2ee,#0f766e);margin:4px 2px"></div>`)}
+<div style="flex:1;display:flex;flex-direction:column;gap:6px">${D(.2,'pane','<div class="wt">Log details</div><div class="json"><span class="kk">order</span>\n  <span class="kk">side</span>: <span class="vv">"BUY"</span>\n  <span class="kk">amount</span>: <span class="vv">250000</span>\n<span class="kk">duration_ms</span>: <span class="vv">42</span></div>')}
+${D(.7,'pane ping','<div style="font-size:13px"><b>@order.side</b> ▾<div style="margin-top:4px;display:grid;gap:3px"><span class="btn g">Filter by @order.side:BUY</span><span class="btn">Create facet for @order.side</span><span class="btn g">Copy to clipboard</span></div></div>')}</div></div>`)},
+{ch:3,file:'Log search syntax',lang:'query',cap:"Search syntax in one breath: tags without @, attributes with @, ranges with > or [a TO b], OR and NOT in capitals, a minus to exclude, quotes for exact phrases. Clicking facets writes the query for you.",
+code:['service:orders-api env:prod status:error','@order.amount:>=100000','@http.status_code:[500 TO 599]','@order.side:(BUY OR SELL) -@account.id:ACC-TEST*','"payment declined"','@error.kind:Payment*','','# tags: no @   attributes: @   free text: message','# AND is implicit · OR / NOT in CAPITALS · - excludes'],hl:[0,1,3],
+links:[[0,'f-status'],[1,'f-amount'],[3,'q']],
+ui:()=>win('Logs','Log Explorer','312 logs',`${search('service:orders-api status:error @order.amount:>=100000',.2)}<div class="row" style="flex:1;min-height:0">${facets([['Status',[['error',312,1,'f-status'],['warn',1204],['info',88210]]],['Service',[['orders-api',312,1],['risk-api',0]]],['Order amount',[['≥ 100,000 → max',312,1,'f-amount']]]],1.2)}${logs([['14:32:08','error','orders-api','Payment failed · ₹2,50,000'],['14:33:41','error','orders-api','Payment failed · ₹12,00,000'],['14:35:02','error','orders-api','Margin call rejected · ₹4,80,000'],['14:36:19','error','orders-api','Payment failed · ₹1,10,000']],1.5)}</div>`)},
+{ch:3,file:'Visualize the search',lang:'Log Explorer',cap:"The same search can be graphed on the spot: timeseries, top lists, tables of p95 latency, or Patterns, which clusters similar messages. Save it as a view, or export it to a dashboard, monitor or metric.",
+code:['# Same search, now "Visualize as":','Timeseries   count               by @order.side','Top list     count               by @error.kind','Table        p95(@duration_ms)   by @http.url_details.path','Patterns     group similar messages automatically','','# Then:','Save view  →  "orders-errors-prod"','Export     →  dashboard · monitor · generate metric'],hl:[1,2,7],
+links:[[1,'v-ts'],[2,'v-top'],[7,'save']],
+ui:()=>win('Logs','Log Explorer','service:orders-api',`${D(.1,'',['List','Timeseries','Top list','Table','Patterns'].map((t,i)=>'<span class="tag'+(i===2?' t':'')+'">'+t+'</span>').join('')+' <span class="btn ping" data-k="save" style="float:right;--d:1.8s">Save view</span> <span class="btn g" style="float:right;margin-right:4px">Export ▾</span>')}
+<div class="grid2">${widget('count by @order.side',chart([{v:wave(20,40,10,1),c:'#0f766e',bars:1,w:.35,n:'BUY'},{v:wave(20,28,8,3),c:'#d9480f',bars:1,w:.35,off:1,n:'SELL'}],{h:110,d:.4,legend:1}),.3,'v-ts')}${widget('count by @error.kind',toplist([['PaymentDeclined',412],['RiskTimeout',129],['Validation',61],['Kafka retry',18]],.6),.5,'v-top')}</div>
+${widget('Patterns',`<div style="font:12px Fira Code,monospace;display:grid;gap:3px"><div><b style="color:#b42318">412</b> Payment failed for order ORD-* : Issuer declined *</div><div><b>129</b> Risk check timed out after * ms</div><div><b>61</b> Validation failed: field * must be *</div></div>`,1,'')}`)},
+// ================= 4 INDEXES =================
+{ch:4,terms:1,why:"The most misunderstood part of Datadog. Sending a log (ingestion) and keeping it searchable (indexing) are separate steps, billed separately. You decide which logs are indexed, for how long, and which are only archived or turned into metrics.",items:[
+['⬇','Ingestion','Every log the Agent sends is ingested: it passes through pipelines, Live Tail, log-based metrics and archives, whether or not it gets indexed.','Every parcel arriving at the warehouse.'],
+['🗄','Index','Where searchable logs live: a filter (which logs enter), a retention period and an optional daily quota. A log enters the first index whose filter matches.','Shelves you can browse, each for certain parcels.'],
+['🚫','Exclusion filter','Inside an index: a query plus a sampling rate, like drop 100% of health checks or 90% of debug logs. Excluded logs aren\'t searchable but still feed metrics and archives.','A rule to shred some parcels before shelving.'],
+['❄','Flex Logs','A cheaper storage tier for logs you query rarely: kept for months, queried with separate compute. Often added after a short Standard retention.','The basement storeroom: cheap, slower to reach.'],
+['📦','Archive & rehydration','Archives copy ingested logs to your own S3, GCS or Azure storage. Rehydration reloads a time range back into Datadog when you need it.','Cold storage you can retrieve from on request.']]},
+{ch:4,file:'Life of one log',lang:'flow',cap:"Follow one log: it's ingested, processed, shown in Live Tail, counted by log-based metrics and archived first. Only then do index filters and exclusion filters decide whether it stays searchable.",
+code:['1  Agent ships the log          → ingested (billed per GB)','2  Pipelines parse & enrich it','3  Live Tail shows it','4  Log-based metrics count it   ← even if never indexed','5  Archive copies it to S3','6  Index filters pick ONE index (first match wins)','7  Exclusion filters may drop it','8  Kept N days → searchable, graphable, alertable'],hl:[3,4,5,6],
+links:[[3,'fl-met'],[4,'fl-arc'],[5,'fl-idx'],[6,'fl-exc']],
+ui:()=>win('Logs','Where logs go','ingestion ≠ indexing',`<div class="flow">${fb('Agent','42M logs/day','',.2)}${arr(.4)}${fb('Pipelines','parse · enrich','t',.5)}${arr(.7)}<div style="display:grid;gap:4px">${fb('Live Tail','everything','',.8)}${fb('Generate metrics','counts all logs','o',1,'fl-met')}${fb('Archive · S3','all ingested','p',1.2,'fl-arc')}</div></div>
+<div class="flow" style="margin-top:4px">${arr(1.4)}${fb('Index filters','first match wins','t',1.5,'fl-idx')}${arr(1.7)}<div style="display:grid;gap:4px">${fb('prod-errors','Standard · 30 d','t',1.8)}${fb('prod-main','Standard · 15 d','t',1.9)}${fb('audit','Flex · 15 mo','p',2)}</div></div>
+${D(2.2,'pane','<div class="wt">Exclusion filters in prod-main</div>'+tags([['health checks · 100% dropped','r','fl-exc'],['debug · 90% dropped','r'],['info · kept','t']]))}
+<div class="grid2">${D(2.5,'pane','<div class="qv">42 M<small>ingested / day</small></div>')}${D(2.7,'pane','<div class="qv" style="color:#d9480f">6.1 M<small>indexed / day (searchable)</small></div>')}</div>`)},
+{ch:4,file:'logs-indexes.tf',lang:'Terraform',cap:"Indexes as code, and on the Indexes page. Order matters: errors and warnings land in prod-errors first, everything else from prod goes to prod-main, where health checks are fully excluded and 90% of debug logs are dropped.",
+code:['resource "datadog_logs_index" "prod_errors" {','  name           = "prod-errors"','  filter { query = "env:prod status:(error OR warn)" }','  retention_days = 30','}','resource "datadog_logs_index" "prod_main" {','  name           = "prod-main"','  filter { query = "env:prod" }','  retention_days = 15','  daily_limit    = 50000000','  exclusion_filter {','    name = "drop-health-checks"','    filter {','      query       = "@http.url_details.path:/actuator/health*"','      sample_rate = 1.0    # exclude 100%','    }','  }','  exclusion_filter {','    name = "sample-debug"','    filter {','      query       = "status:debug"','      sample_rate = 0.9    # exclude 90%, keep 10%','    }','  }','}'],hl:[2,8,14,21],
+links:[[2,'ix1'],[8,'ix2'],[14,'ex1'],[21,'ex2']],
+ui:()=>win('Logs','Indexes','Logs › Configuration › Indexes',`${D(.2,'pane',`<div class="wt"><span>1 · prod-errors</span><em>Standard · 30 days</em></div><span class="tag t" data-k="ix1">filter: env:prod status:(error OR warn)</span>`)}
+${D(.5,'pane',`<div class="wt"><span>2 · prod-main</span><em data-k="ix2">Standard · 15 days · quota 50M/day</em></div><span class="tag t">filter: env:prod</span>
+<div style="margin-top:6px;display:grid;gap:4px">${D(.9,'proc','<b>⊘</b><span>drop-health-checks · <code style="font-size:11.5px">@http.url_details.path:/actuator/health*</code></span><em>100% excluded ● on</em>','ex1')}${D(1.2,'proc','<b>⊘</b><span>sample-debug · <code style="font-size:11.5px">status:debug</code></span><em>90% excluded ● on</em>','ex2')}</div>`)}
+${D(1.5,'pane','<div class="wt"><span>3 · audit</span><em>Flex · 15 months</em></div><span class="tag t">filter: @audit:true</span>')}
+${D(1.8,'okbox','Drag to reorder indexes. A log goes into the first index whose filter matches, and only the first matching exclusion filter applies.')}`)},
+{ch:4,file:'Tiers & rehydration',lang:'config',cap:"Three temperatures: Standard for fast search and alerts, Flex for months of cheaper, slower search, and archives in your own bucket. When an old incident needs digging, rehydrate just the slice you need.",
+code:['# Storage tiers per index','prod-main:  Standard 15 days  →  then Flex to 6 months','audit:      Flex only, 15 months','','# Archive: all ingested logs → your bucket','s3://trading-logs-archive/dt=2026-12-16/…','','# Incident from 4 months ago?','Rehydrate  query:  service:orders-api @order.id:ORD-41007','           period: 2026-08-10 → 2026-08-12   limit: 5M logs'],hl:[1,5,8],
+links:[[1,'tier-flex'],[5,'tier-arc'],[8,'rehy']],
+ui:()=>win('Logs','Storage tiers','',`<div class="grid3">${D(.2,'pane','<div class="wt">🔥 Standard</div><div style="font-size:12.5px">Fast search, dashboards, monitors<br><b>days to weeks</b></div>')}${D(.4,'pane','<div class="wt">❄ Flex</div><div style="font-size:12.5px">Cheap storage, compute on query<br><b>months</b></div>','tier-flex')}${D(.6,'pane','<div class="wt">📦 Archive</div><div style="font-size:12.5px">Your bucket, not searchable until rehydrated<br><b>years</b></div>','tier-arc')}</div>
+${D(1,'pane',`<div class="wt">Rehydrate from Archives <em>New historical view</em></div>${fld('Archive','trading-logs-archive (S3)','',1.1,false)}${fld('Query','service:orders-api @order.id:ORD-41007','rehy',1.2)}${fld('Period','10 Aug 2026 → 12 Aug 2026','',1.3,false)}${fld('Max logs','5,000,000','',1.4,false)}<span class="btn ping" style="--d:1.6s">Rehydrate</span>`)}
+${D(2,'okbox','Historical view "incident-aug" ready: searchable in the Log Explorer like any index.')}`)},
+// ================= 5 LOGS → METRICS =================
+{ch:5,terms:1,why:"Logs are expensive to keep and slow to aggregate over months. A log-based metric counts or measures matching logs at ingestion, before exclusion filters, and keeps the numbers for 15 months.",items:[
+['🔁','Log-based metric','A metric Datadog computes from ingested logs matching a query, such as the count of "Order placed" logs, with a data point every 10 seconds.','A turnstile counter instead of keeping every ticket.'],
+['#','Count vs distribution','Count: how many matching logs. Distribution: statistics of a measure (avg, p50, p95, p99, sum) such as @order.amount or @duration_ms.','Counting customers vs measuring their basket sizes.'],
+['🏷','Group by → tags','Attributes you group by become metric tags (side, exchange, status). Each unique combination is a separate timeseries.','A separate counter per entrance.'],
+['💲','Cardinality','The number of unique tag combinations. Grouping by order ID or user ID creates millions of timeseries and a huge custom-metrics bill.','Counting per customer name instead of per city.']]},
+{ch:5,file:'log-metrics.tf',lang:'Terraform',cap:"Create a metric from logs in the Generate Metrics tab, or as code. orders.placed counts matching logs; orders.amount keeps the distribution of @order.amount. Grouping by side turns it into a tag.",
+code:['resource "datadog_logs_metric" "orders_placed" {','  name    = "orders.placed"','  filter  { query = "service:orders-api \\"Order placed\\"" }','  compute { aggregation_type = "count" }','  group_by {','    path     = "@order.side"','    tag_name = "side"','  }','}','resource "datadog_logs_metric" "orders_amount" {','  name    = "orders.amount"','  filter  { query = "service:orders-api \\"Order placed\\"" }','  compute {','    aggregation_type = "distribution"','    path             = "@order.amount"','  }','}'],hl:[1,2,3,5],
+links:[[1,'gm-name'],[2,'gm-q'],[3,'gm-type'],[5,'gm-group']],
+ui:()=>win('Logs','Generate Metrics','Logs › Configuration › Generate Metrics › New metric',`${D(.2,'pane',`${fld('Metric name','orders.placed','gm-name',.3)}${fld('Define query','service:orders-api "Order placed"','gm-q',.5)}${D(.7,'fld','<b>Metric type</b><div data-k="gm-type"><span class="tag t">● Count</span> <span class="tag">○ Distribution of a measure</span></div>')}${fld('Group by','@order.side → tag side','gm-group',.9)}`)}
+${widget('Preview · last 15 min',chart([{v:wave(30,34,8,1),c:'#0f766e'},{v:wave(30,24,7,2.4),c:'#d9480f'}],{h:110,d:1.2,legend:0}),1.1,'','side:buy · side:sell')}
+${D(1.8,'','<span class="btn">Create metric</span> <span class="tag">datapoints every 10 s</span> <span class="tag">kept 15 months</span> <span class="tag o">billed as custom metrics</span>')}`)},
+{ch:5,file:'Metric queries',lang:'query',cap:"The new metrics behave like any other: graph them, alert on them, keep them 15 months. Because they're computed at ingestion, they stay accurate even when you exclude most of those logs from the index.",
+code:['a = sum:orders.placed{env:prod} by {side}.as_count()','b = p95:orders.amount{env:prod}','','# ✓ 10-second points, kept 15 months','# ✓ counts ALL ingested logs, even ones you','#   exclude from indexes or only archive','# ✓ billed as custom metrics'],hl:[0,1,4],
+links:[[0,'me-a'],[1,'me-b'],[4,'me-note']],
+ui:()=>win('Metrics','Metrics Explorer','',`${D(.2,'pane','<div class="fld" data-k="me-a"><b>a</b><div class="inp">sum:orders.placed{env:prod} by {side}.as_count()</div></div><div class="fld" data-k="me-b"><b>b</b><div class="inp">p95:orders.amount{env:prod}</div></div>')}
+<div class="grid2">${widget('orders.placed by side',chart([{v:wave(24,420,90,1),c:'#0f766e',bars:1,w:.35},{v:wave(24,300,70,2.2),c:'#d9480f',bars:1,w:.35,off:1}],{h:130,d:.6}),.5,'','BUY · SELL, per hour')}${widget('p95 order amount',chart([{v:wave(24,380000,60000,3),c:'#5b6cd6'}],{h:130,d:.9}),.7,'','₹, past week')}</div>
+${D(1.6,'okbox','Even though 90% of info logs are excluded from prod-main, these counts include 100% of them.','me-note')}`)},
+{ch:5,file:'Cardinality check',lang:'think first',cap:"Every unique combination of tag values is a separate timeseries, and you pay per timeseries. Group by side and exchange: 6. Group by account ID: half a million. Keep IDs in logs; keep metric tags coarse.",
+code:['group_by @order.side      →        2 values  ✓','group_by @order.exchange  →        3 values  ✓','                                 2 × 3 = 6 timeseries','','group_by @account.id      →  480,000 values  ✗','group_by @order.id        →  unbounded       ✗','','# Rule: tag by small, stable sets (side, status, region,','# endpoint). Look up IDs in logs, not in metrics.'],hl:[2,4,5],
+links:[[2,'card-ok'],[4,'card-bad']],
+ui:()=>win('Metrics','Metrics Summary','',`${tbl(['Metric','Tags','Distinct timeseries','Status'],[Object.assign(['<b>orders.placed</b>','side, exchange','<b>6</b>','<span class="tag t">healthy</span>'],{k:'card-ok'}),Object.assign(['<b>orders.by_account</b>','account_id','<b style="color:#b42318">480,512</b>','<span class="tag r">cardinality alert</span>'],{k:'card-bad'}),['orders.amount','side','2 (distribution)','<span class="tag t">healthy</span>']],.2)}
+${D(1.4,'warnbox','orders.by_account alone would cost more than all your other custom metrics combined. Delete it, and search @account.id in logs instead.')}
+${D(1.9,'okbox','Metrics Summary also shows which tags are actually queried, so you can drop unused ones (Metrics without Limits™).')}`)},
+// ================= 6 CUSTOM METRICS =================
+{ch:6,terms:1,why:"For numbers your code already knows (orders placed, queue depth, latency) it's cheaper and more precise to send metrics directly than to log them and convert. Micrometer, already in Spring Boot, can send them to the Agent.",items:[
+['📡','DogStatsD','The Agent\'s metrics listener (UDP 8125). Your app sends tiny packets like orders.placed:1|c|#side:buy; the Agent aggregates and forwards them.','Dropping tally slips into a box; the Agent counts them.'],
+['🔢','Count','How many times something happened per interval: orders placed, retries. Use .as_count() in queries to see totals instead of per-second rates.','A clicker counter.'],
+['🌡','Gauge','The latest value of something that goes up and down: queue depth, open positions, heap used.','A thermometer reading.'],
+['📊','Histogram vs distribution','Both summarise many values. Histogram percentiles are computed per Agent; distribution percentiles are computed across all hosts, so p95 is right for the whole service.','Per-branch averages vs one company-wide figure.'],
+['🧩','Micrometer','Spring Boot\'s metrics facade. With the StatsD registry in datadog flavour, every Counter, Timer and Gauge goes to the Agent, plus Spring\'s built-in http.server.requests and JVM metrics.','A universal adapter for metrics.']]},
+{ch:6,file:'OrderMetrics.java',lang:'Spring Boot · Micrometer',cap:"With Micrometer's StatsD registry in datadog flavour, a Counter, a Timer and a Gauge each become a metric, tagged by side and exchange. Spring's own http.server.requests and JVM metrics come for free.",
+code:['# application.yml  (dependency: micrometer-registry-statsd)','management.statsd.metrics.export:','  flavor: datadog','  host: localhost','  port: 8125','','Counter.builder("orders.placed")','    .tag("side", side).tag("exchange", "NSE")','    .register(registry).increment();','','Timer.builder("orders.validate.latency")','    .publishPercentileHistogram()','    .register(registry)','    .record(() -> validator.validate(order));','','Gauge.builder("orders.queue.depth", queue, Queue::size)','    .register(registry);'],hl:[2,6,10,15],
+links:[[6,'m1'],[10,'m2'],[15,'m3']],
+ui:()=>win('Metrics','Metrics Summary','search: orders.',`${tbl(['Metric','Type','Tags'],[Object.assign(['<b>orders.placed</b>','count','side · exchange · service · env'],{k:'m1'}),Object.assign(['<b>orders.validate.latency</b>','histogram / distribution','service · env'],{k:'m2'}),Object.assign(['<b>orders.queue.depth</b>','gauge','service · env'],{k:'m3'}),['http.server.requests','built-in (Spring)','uri · method · status · outcome'],['jvm.memory.used','built-in (JVM)','area · id']],.2)}
+<div class="grid2">${widget('orders.placed by side',chart([{v:wave(20,30,8,1),c:'#0f766e',bars:1,w:.35},{v:wave(20,22,6,2),c:'#d9480f',bars:1,w:.35,off:1}],{h:90,d:1.3}),1.2)}${widget('orders.queue.depth',chart([{v:wave(20,12,9,5),c:'#5b6cd6'}],{h:90,d:1.5}),1.4)}</div>`)},
+{ch:6,file:'DogStatsD client',lang:'Java',cap:"Without Micrometer, the java-dogstatsd-client does the same in a few lines. The prefix and constant tags are added to every metric, and distributions give accurate p95 and p99 across all your pods.",
+code:['StatsDClient statsd = new NonBlockingStatsDClientBuilder()','    .prefix("trading").hostname("localhost").port(8125)','    .constantTags("service:orders-api")','    .build();','','statsd.incrementCounter("orders.placed", "side:buy");','statsd.gauge("positions.open", openPositions);','statsd.recordDistributionValue("orders.amount", amount,','                              "exchange:nse");','','// on the wire (UDP 8125):','// trading.orders.placed:1|c|#side:buy,service:orders-api','// trading.orders.amount:250000|d|#exchange:nse,…'],hl:[1,5,6,7],
+links:[[5,'mx-a'],[6,'mx-b'],[7,'mx-c']],
+ui:()=>win('Metrics','Metrics Explorer','',`<div class="grid2">${widget('trading.orders.placed <em>count · by side</em>',chart([{v:wave(24,30,9,1),c:'#0f766e',bars:1}],{h:110,d:.3}),.2,'mx-a')}${widget('trading.positions.open <em>gauge</em>',chart([{v:wave(24,140,40,6),c:'#5b6cd6',sw:2.5}],{h:110,d:.6}),.4,'mx-b')}</div>
+<div class="grid3">${D(1,'pane','<div class="qv">₹2.4 L<small>p50 order amount</small></div>','mx-c')}${D(1.2,'pane','<div class="qv">₹11.8 L<small>p95 (all pods)</small></div>')}${D(1.4,'pane','<div class="qv">₹48 L<small>p99</small></div>')}</div>
+${D(1.8,'okbox','Distribution = percentiles computed globally, not per pod. Use it for latency and amounts.')}`)},
+{ch:6,file:'Which signal?',lang:'rule of thumb',cap:"A simple rule: numbers you already compute in code → custom metrics; numbers hidden in logs of jars you can't change → log-based metrics; the story of one event → logs; the path of one request → traces.",
+code:['// Number your code already knows   → custom metric','// Count/measure of log events      → log-based metric','// One event with full context       → log','// Where time went in one request    → trace'],hl:[0,1,2,3],
+links:[[0,'r1'],[1,'r2'],[2,'r3'],[3,'r4']],
+ui:()=>win('','Choosing the right signal','',`${tbl(['Question','Best signal','Kept','Cost driver'],[Object.assign(['Orders per minute by side?','Custom metric','15 months','timeseries count'],{k:'r1'}),Object.assign(['Failed logins in a vendor jar?','Log-based metric','15 months','timeseries count'],{k:'r2'}),Object.assign(['Why did ORD-88412 fail?','Log (+ trace link)','index retention','GB ingested + logs indexed'],{k:'r3'}),Object.assign(['Where did 2 seconds go?','Trace','15 days by default (sampled)','hosts + spans indexed'],{k:'r4'})],.2)}`)},
+// ================= 7 DASHBOARDS =================
+{ch:7,terms:1,why:"A dashboard is a set of widgets, each running one or more queries. Learn the metric query anatomy once, and every widget, monitor and SLO becomes readable.",items:[
+['🧱','Widget','One visual on a dashboard: timeseries, query value, top list, table, heatmap, distribution, log stream, SLO, note.','A tile on the wall.'],
+['🔍','Query anatomy','space_agg:metric{scope} by {group}.modifier(). For example: sum:orders.placed{env:prod} by {side}.as_count().','The grammar of a sentence: what, where, split by, how.'],
+['➗','Formulas & functions','Combine queries with maths (a / b * 100) and wrap them with functions: rollup, week_before, anomalies, top.','Spreadsheet formulas over your queries.'],
+['🎚','Template variables','Dropdowns at the top ($env, $service) that rewrite every widget\'s scope at once.','One remote that changes every screen.'],
+['⏱','Rollup','How raw points are merged into each plotted point (for example sum per hour). Datadog chooses automatically; .rollup(sum, 3600) forces it.','Pixels merging as you zoom out on a photo.']]},
+{ch:7,file:'Query anatomy',lang:'metric query',cap:"One query, five parts. The editor's dropdowns write exactly this string: aggregation, metric, scope, group by, modifier. Once you can read it, you can read any widget, monitor or SLO.",
+code:['sum:orders.placed{env:prod,service:orders-api} by {side}.as_count()','','sum             → space aggregation: combine pods/hosts','orders.placed   → metric name','{env:prod,…}    → scope: only these tags','by {side}       → one series per side','.as_count()     → totals per interval, not per-second'],hl:[2,3,4,5,6],
+links:[[2,'qe-agg'],[3,'qe-metric'],[4,'qe-scope'],[5,'qe-by'],[6,'qe-mod']],
+ui:()=>win('Dashboards','Edit widget','Timeseries',`${D(.2,'pane',`<div class="wt">Graph your data</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px"><span class="tag" style="background:#e7ecf1">a</span>${S(.4,'tag t','orders.placed','qe-metric')}<span>from</span>${S(.6,'tag t','env:prod · service:orders-api','qe-scope')}${S(.8,'tag o','sum','qe-agg')}<span>by</span>${S(1,'tag o','side','qe-by')}${S(1.2,'tag','as_count()','qe-mod')}</div>`)}
+${widget('Orders by side',chart([{v:wave(24,40,10,1),c:'#0f766e',bars:1,w:.35},{v:wave(24,28,8,2),c:'#d9480f',bars:1,w:.35,off:1}],{h:160,d:1.4}),1.3,'','side:buy · side:sell')}
+${D(2,'pane','<div class="wt">Display</div><span class="tag t">Bars</span> <span class="tag">Line</span> <span class="tag">Area</span> · <span class="tag">Y-axis: linear</span>')}`)},
+{ch:7,file:'dashboard.json (excerpt)',lang:'JSON',cap:"A dashboard is JSON underneath. Template variables add the dropdowns at the top, and each widget holds queries and formulas. Mix metric widgets with log widgets: top errors and a live log stream next to order counts.",
+code:['{ "title": "Orders: live",','  "template_variables": [','    { "name": "env", "prefix": "env", "default": "prod" },','    { "name": "service", "prefix": "service", "default": "orders-api" } ],','  "widgets": [ { "definition": {','    "type": "timeseries", "title": "Orders by side",','    "requests": [ {','      "queries": [ { "data_source": "metrics", "name": "a",','        "query": "sum:orders.placed{$env,$service} by {side}.as_count()" } ],','      "formulas": [ { "formula": "a" } ],','      "display_type": "bars" } ] } },','    { "definition": { "type": "log_stream",','      "query": "$service status:error" } } ] }'],hl:[2,3,5,11],
+links:[[2,'tv'],[5,'w-ts'],[11,'w-ls']],
+ui:()=>win('Dashboards','Orders: live','',`${D(.1,'',`<span class="tag o" data-k="tv">$env: prod ▾</span><span class="tag o">$service: orders-api ▾</span><span class="tag">Past 4 hours</span>`)}
+<div class="grid3">${D(.3,'pane','<div class="qv">18,431<small>orders today</small></div>')}${D(.45,'pane','<div class="qv" style="color:#b42318">1.8%<small>error rate</small></div>')}${D(.6,'pane','<div class="qv" style="color:#5b6cd6">212 ms<small>p95 latency</small></div>')}</div>
+<div class="grid2">${widget('Orders by side',chart([{v:wave(18,40,10,1),c:'#0f766e',bars:1,w:.35},{v:wave(18,28,8,2),c:'#d9480f',bars:1,w:.35,off:1}],{h:100,d:.9}),.8,'w-ts')}${widget('Errors by @error.kind <em>logs</em>',toplist([['PaymentDeclined',412],['RiskTimeout',129],['Validation',61]],1.1),1,'')}</div>
+${widget('Log stream · status:error',logs([['14:36:19','error','orders-api','Payment failed'],['14:35:02','error','orders-api','Margin call rejected']],1.4),1.3,'w-ls')}`)},
+{ch:7,file:'Formulas & functions',lang:'metric query',cap:"Formulas turn raw counts into what you actually care about, such as error rate as a percentage, compared with the same time last week. Functions add anomaly bands, top-N and rollups without changing the data.",
+code:['a = sum:trace.servlet.request.errors{service:orders-api}.as_count()','b = sum:trace.servlet.request.hits{service:orders-api}.as_count()','','formula   a / b * 100                → error rate %','formula   week_before(a / b * 100)   → same time last week','function  anomalies(p95:orders.validate.latency{*}, \'basic\', 2)','function  top(sum:orders.placed{*} by {exchange}, 5, \'sum\', \'desc\')','function  .rollup(sum, 3600)          → one point per hour'],hl:[3,4,5],
+links:[[3,'f-rate'],[4,'f-week'],[5,'f-anom']],
+ui:()=>win('Dashboards','Edit widget','Error rate %',`${D(.2,'pane','<div class="fld"><b>a</b><div class="inp">…trace.servlet.request.errors…as_count()</div></div><div class="fld"><b>b</b><div class="inp">…trace.servlet.request.hits…as_count()</div></div><div class="fld" data-k="f-rate"><b>ƒ formula</b><div class="inp" style="border-color:#0f766e">a / b * 100</div></div><div class="fld" data-k="f-week"><b>ƒ formula</b><div class="inp">week_before(a / b * 100)</div></div>')}
+${widget('Error rate % · today vs last week',chart([{v:wave(30,1.4,.4,1,[19,23,2.5]),c:'#b42318',sw:2.5},{v:wave(30,1.2,.3,1.6),c:'#8a919c',dash:1}],{h:120,d:1}),.9,'','— today  ┄ last week')}
+${widget('p95 validate latency with anomaly band',`<svg class="ch" viewBox="0 0 420 90"><path d="M0 40 C80 30 160 50 240 36 S360 44 420 38 L420 68 C360 72 300 66 240 64 S80 70 0 66Z" fill="#d9f2ee"/><polyline class="draw" style="--d:1.6s" points="0,52 60,50 120,55 180,49 240,51 270,20 300,18 330,50 420,52" fill="none" stroke="#0f766e" stroke-width="2"/><circle cx="285" cy="19" r="5" fill="#b42318"/></svg>`,1.5,'f-anom')}`)},
+{ch:7,file:'Widget on log data',lang:'widget editor',cap:"Widgets can query logs directly: error counts by kind, p95 of @duration_ms by endpoint, a log stream. Handy for quick views; for long time ranges or heavy dashboards, prefer metrics.",
+code:['// Widget straight from LOG data (no metric needed):','data source: Logs','search:      service:orders-api status:error','compute:     count','group by:    @error.kind   (top 10)','','// Pro tips','// • Use $service in every query: one dashboard, all services','// • Note widgets with runbook links next to the graphs','// • Powerpacks: reuse a group of widgets across dashboards'],hl:[1,4,7],
+links:[[1,'ds'],[4,'gb'],[7,'tvx']],
+ui:()=>win('Dashboards','Edit widget','Top list',`${D(.2,'pane',`<div class="fld"><b>Data source</b><div data-k="ds"><span class="tag">Metrics</span><span class="tag t">● Logs</span><span class="tag">Spans</span><span class="tag">RUM</span></div></div>${fld('Search','<span data-k="tvx">$service</span> status:error','',.4)}${fld('Compute','count','',.5)}<div class="fld" data-k="gb"><b>Group by</b><div class="inp">@error.kind · top 10</div></div>`)}
+${widget('Errors by kind',toplist([['PaymentDeclinedException',412,'#b42318'],['RiskTimeoutException',129,'#d9480f'],['ValidationException',61],['KafkaRetriableException',18]],1),.9)}
+${D(1.6,'okbox','Log widgets scan indexed logs at view time; metric widgets read pre-aggregated points. For 30-day graphs, use metrics.')}`)},
+// ================= 8 MONITORS =================
+{ch:8,terms:1,why:"Monitors watch a query and notify people when it crosses a line. A good monitor is specific, actionable, and tells the responder what to do next.",items:[
+['🔔','Monitor','A saved query plus conditions (thresholds, evaluation window) and a notification message. Types include metric, log, APM, anomaly, forecast, composite and SLO.','A smoke detector wired to a phone.'],
+['📏','Thresholds & window','Alert and warning values evaluated over a window, such as the sum over the last 5 minutes > 50. A recovery threshold prevents flapping.','How much smoke, for how long, before it rings.'],
+['👥','Multi alert','A group by in the monitor (by service, by host) creates one alert per group, so you know exactly which one is failing.','One detector per room, not one per building.'],
+['✉','Notification variables','Template tags in the message: {{#is_alert}}…{{/is_alert}}, {{value}}, {{service.name}}, and @-handles like @slack-orders-oncall or @pagerduty-orders.','A mail-merge letter.'],
+['⏸','Downtime & no data','Downtimes mute monitors during maintenance. No-data settings decide whether silence is itself an alert.','Muting the alarm while you cook, and worrying when it goes quiet.']]},
+{ch:8,file:'orders-failed monitor',lang:'metric monitor',cap:"A metric monitor: the query, alert and warning thresholds with a recovery level to stop flapping, and a message that names the service, shows the value, links the runbook and pages the right channel.",
+code:['query:','  sum(last_5m):sum:orders.failed{env:prod} by {service}.as_count() > 50','thresholds: critical 50 · warning 20 · critical_recovery 30','notify_no_data: true · no_data_timeframe: 10m','','message: |','  {{#is_alert}}','  🚨 {{service.name}}: {{value}} failed orders in 5 min','  Runbook: https://wiki.example/runbooks/orders-failed','  @slack-orders-oncall @pagerduty-orders','  {{/is_alert}}','  {{#is_recovery}}✅ {{service.name}} recovered{{/is_recovery}}'],hl:[1,2,7,9],
+links:[[1,'mo-q'],[2,'mo-th'],[7,'mo-msg'],[9,'mo-to']],
+ui:()=>win('Monitors','New Monitor','Metric',`${D(.2,'pane','<div class="wt">1 · Define the metric</div><div class="inp" data-k="mo-q">sum:orders.failed{env:prod} by {service}.as_count()</div>')}
+${D(.5,'pane','<div class="wt">2 · Set alert conditions <em>sum over last 5 minutes</em></div>'+chart([{v:wave(30,22,10,2,[22,26,40]),c:'#0f766e'}],{h:100,d:.7,th:50,warn:20,max:80})+'<div data-k="mo-th"><span class="tag r">Alert > 50</span><span class="tag o">Warn > 20</span><span class="tag">Recover < 30</span></div>')}
+${D(1.2,'pane','<div class="wt">3 · Notify your team <em>preview</em></div><div data-k="mo-msg" style="font-size:13px;background:#fff5f5;border-left:3px solid #d92d20;padding:5px 8px;border-radius:4px">🚨 <b>orders-api</b>: <b>64</b> failed orders in 5 min<br>Runbook: wiki.example/runbooks/orders-failed</div><div data-k="mo-to" style="margin-top:4px"><span class="tag t">@slack-orders-oncall</span><span class="tag t">@pagerduty-orders</span></div>')}`)},
+{ch:8,file:'Other monitor types',lang:'monitor queries',cap:"Pick the monitor type that matches the question: counts of error logs, p95 latency from traces, anomalies that learn daily and weekly patterns, or composites that only page when two things go wrong together.",
+code:['# Log monitor: count of matching logs','logs("service:orders-api status:error @error.kind:Payment*")','  .index("*").rollup("count").by("@error.kind").last("5m") > 10','','# APM monitor: latency','percentile(last_10m):p95:trace.servlet.request{service:orders-api} > 0.8','','# Anomaly monitor: unusual, not just high','avg(last_4h):anomalies(sum:orders.placed{env:prod}.as_count(),','                      \'agile\', 3) >= 1','','# Composite: page only if A && B (errors AND latency)'],hl:[1,5,8,11],
+links:[[1,'mt-log'],[5,'mt-apm'],[8,'mt-anom'],[11,'mt-comp']],
+ui:()=>win('Monitors','New Monitor','choose a type',`<div class="grid3">${[['Metric',''],['Log','mt-log'],['APM','mt-apm'],['Anomaly','mt-anom'],['Composite','mt-comp'],['SLO',''],['Forecast',''],['Synthetics',''],['Watchdog','']].map((t,i)=>D(.15+i*.08,'pane'+(t[1]?' ping':''),'<b style="font:700 13px Manrope">'+t[0]+'</b>',t[1],'--d:'+(.15+i*.08)+'s')).join('')}</div>
+${D(1.2,'pane',`<div class="wt">Monitors · Triggered</div><div style="display:grid;gap:4px;font-size:13px"><div><span class="st error">alert</span> orders-failed on <b>service:orders-api</b> · 64</div><div><span class="st warn">warn</span> payment errors by <b>PaymentDeclined</b> · 14</div><div><span class="st info">ok</span> p95 latency orders-api · 0.31 s</div></div>`)}`)},
+// ================= 9 APM =================
+{ch:9,terms:1,why:"The Java agent already traces every request. Traces show where the time went across services, and because your logs carry trace IDs, you can jump from a slow trace to its exact log lines.",items:[
+['🧭','Trace & span','A trace is one request end to end. Each step (HTTP handler, DB query, Kafka publish) is a span with a duration and tags.','A trip itinerary and its individual legs.'],
+['🔥','Flame graph','Spans drawn as nested bars over time. The widest bar at the bottom of a stack is usually where the time went.','A Gantt chart of one request.'],
+['🏷','Custom spans & tags','@Trace on a method creates a span; setTag adds business context like order.id, so you can search traces by it.','Adding your own notes to the itinerary.'],
+['🗺','Service map & RED','An auto-drawn map of service calls. Each service gets Requests, Errors and Duration metrics (trace.*) for free.','A live metro map with delays on each line.']]},
+{ch:9,file:'OrderService.java',lang:'Java · tracing',cap:"One trace: the agent auto-traces the HTTP handler, the risk call, Postgres and Kafka, and @Trace adds your own orders.validate span. Its tags make traces searchable by order.id, and the Logs tab shows the lines from this exact request.",
+code:['import datadog.trace.api.Trace;','import io.opentracing.util.GlobalTracer;','','@Trace(operationName = "orders.validate")','public void validate(Order order) {','  var span = GlobalTracer.get().activeSpan();','  span.setTag("order.id", order.id());','  span.setTag("order.side", order.side());','  riskClient.checkMargin(order);   // auto-traced HTTP call','  log.info("Validated", kv("order.id", order.id()));','}'],hl:[3,6,8,9],
+links:[[3,'sp-val'],[6,'sp-tag'],[8,'sp-http'],[9,'sp-logs']],
+ui:()=>win('APM','Trace','POST /orders · 312 ms',`${D(.1,'pane','<div class="flame">'+[['#5b6cd6',0,100,'servlet.request  POST /orders  312 ms',''],['#0f766e',3,93,'orders.place  290 ms',''],['#2f8f6a',5,67,'orders.validate  210 ms','sp-val'],['#d9480f',8,58,'http.request  risk-api /margin  180 ms','sp-http'],['#7c5cc4',72,12,'postgresql INSERT  35 ms',''],['#a16207',86,5,'kafka.produce  8 ms','']].map((s,i)=>'<div style="padding-left:'+s[1]+'%"><div class="sp" style="--d:'+(.3+i*.2)+'s;background:'+s[0]+';width:'+(s[2]/(1-s[1]/100))+'%"'+(s[4]?' data-k="'+s[4]+'"':'')+'>'+s[3]+'</div></div>').join('')+'</div>')}
+<div class="grid2">${D(1.6,'pane','<div class="wt">Span tags</div>'+tags([['order.id:ORD-88412','o','sp-tag'],['order.side:BUY','o'],['env:prod',''],['version:2.4.1','']]))}${D(1.8,'pane','<div class="wt">Logs (3) <em>same trace_id</em></div><div style="font:11.5px Fira Code,monospace;display:grid;gap:2px"><span data-k="sp-logs">INFO Validated order.id=ORD-88412</span><span>INFO Order placed</span><span>INFO Published to orders topic</span></div>')}</div>`)},
+{ch:9,file:'Free RED metrics',lang:'metric query',cap:"Every traced service gets request, error and latency metrics automatically. The service page ranks endpoints, marks each deployment, and groups errors into issues: often the fastest place to start an investigation.",
+code:['# Metrics you get for free from traces:','trace.servlet.request.hits{service:orders-api}','trace.servlet.request.errors{service:orders-api}','trace.servlet.request{service:orders-api}     # latency','','# On the Service page:','#  • endpoints ranked by p95 and error rate','#  • deployment markers per version','#  • Error Tracking issues grouped by error.kind + stack'],hl:[1,2,3,8],
+links:[[1,'red-req'],[2,'red-err'],[3,'red-lat'],[8,'et']],
+ui:()=>win('APM','orders-api','service page · env:prod',`<div class="grid3">${widget('Requests',chart([{v:wave(24,60,10,1),c:'#5b6cd6'}],{h:70,d:.3}),.2,'red-req','hits/s')}${widget('Errors',chart([{v:wave(24,1.5,.6,2,[15,18,3]),c:'#d92d20'}],{h:70,d:.5}),.35,'red-err','%')}${widget('Latency',chart([{v:wave(24,190,25,3,[15,18,90]),c:'#0f766e'}],{h:70,d:.7}),.5,'red-lat','p95 ms')}</div>
+${tbl(['Endpoint','Req/s','p95','Errors'],[['POST /orders','41','312 ms','<b style="color:#b42318">1.8%</b>'],['GET /orders/{id}','220','48 ms','0.1%'],['DELETE /orders/{id}','3','95 ms','0%']],.9)}
+${D(1.6,'pane','<div class="wt">Error Tracking</div><b style="color:#b42318">PaymentDeclinedException</b> · 412 · new since v2.4.1 · <span class="btn g">View in trace</span>','et')}`)},
+// ================= 10 PRO =================
+{ch:10,terms:1,why:"The features that make people fast in Datadog are mostly about connecting things: pivoting from a graph to its logs, sharing an investigation, and letting Datadog spot anomalies for you.",items:[
+['📓','Notebooks','Documents that mix live graphs, log queries and text: ideal for incident write-ups and runbooks.','A lab notebook with live charts.'],
+['🐶','Watchdog','Datadog\'s automatic anomaly detection across APM, logs and infrastructure. It flags spikes and new error patterns nobody wrote a monitor for.','A guard who notices things you didn\'t ask about.'],
+['🎯','SLO','Service Level Objective, such as 99.9% of orders succeed over 30 days, built from metrics or monitors, with an error budget.','A promise with a measurable allowance for failure.'],
+['🧬','Log Patterns','Groups millions of similar lines into a handful of templates, so new or exploding messages stand out.','Sorting a pile of letters by their template.'],
+['⇄','Pivoting','From a graph point: View related logs or traces. From a log: View trace. From a trace: View logs. The time window comes with you.','Following one thread through the whole fabric.']]},
+{ch:10,file:'Debug playbook',lang:'workflow',cap:"The everyday loop: an alert takes you to a dashboard, a click on the spike opens the matching logs, Patterns shows what's new, one log opens its trace, and a notebook records what you found.",
+code:['1  Alert: orders-failed > 50 on orders-api','2  Dashboard: spike at 14:32, only side:SELL','3  Click the spike → View related logs','4  Patterns: "Payment failed …" ×412 (new!)','5  Open one log → View trace','6  Flame graph: risk-api /margin 5 s timeout','7  Notebook: paste graphs + findings, share link'],hl:[0,1,2,4,6],
+links:[[0,'pv1'],[1,'pv2'],[2,'pv3'],[4,'pv4'],[6,'pv5']],
+ui:()=>win('','Pivot path','',`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">${D(.2,'pane','<div class="wt">🔔 Monitor</div><span class="st error">alert</span> orders-failed · 64','pv1')}${D(.8,'pane','<div class="wt">▦ Dashboard</div>'+chart([{v:wave(16,10,3,1,[10,12,30]),c:'#d9480f'}],{h:60,d:1}),'pv2')}${D(1.4,'pane','<div class="wt">≡ Logs · Patterns</div><div style="font-size:12px"><b style="color:#b42318">412</b> Payment failed …</div>','pv3')}${D(2,'pane','<div class="wt">⟿ Trace</div><div class="flame"><div class="sp" style="--d:2.1s;background:#5b6cd6;width:100%">POST /orders</div><div class="sp" style="--d:2.3s;background:#d9480f;width:90%">risk-api 5 s</div></div>','pv4')}${D(2.6,'pane','<div class="wt">✎ Notebook</div><div style="font-size:12px">Incident 14:32 · root cause: risk-api timeout</div>','pv5')}</div>
+${D(3.1,'okbox','The time window travels with every click, so you never re-type a query.')}`)},
+{ch:10,file:'SLO from metrics',lang:'SLO definition',cap:"SLOs turn 'is it good enough?' into a number with an error budget. Around them: Watchdog raising anomalies nobody wrote a monitor for, Patterns, Saved Views and Notebooks for sharing what you found.",
+code:['# SLO from trace metrics','numerator:   sum:trace.servlet.request.hits{service:orders-api}.as_count()','           - sum:trace.servlet.request.errors{service:orders-api}.as_count()','denominator: sum:trace.servlet.request.hits{service:orders-api}.as_count()','target:      99.9% over 30 days','','# Error budget: 0.1% of ~2.6M requests ≈ 2,600 failures a month'],hl:[1,4,6],
+links:[[1,'slo'],[4,'slo-t'],[6,'budget']],
+ui:()=>win('Dashboards','SLOs','orders-api',`<div class="grid2">${D(.2,'pane','<div class="wt">Orders succeed</div><div class="qv">99.94%<small data-k="slo-t">target 99.9% · 30 days</small></div>','slo')}${D(.5,'pane','<div class="wt">Error budget remaining</div><div style="height:16px;background:#eceff2;border-radius:8px;overflow:hidden;margin:8px 0"><div class="bar" style="--d:.8s;height:16px;width:62%"></div></div><b>62%</b> · ≈ 1,610 failures left','budget')}</div>
+<div class="grid2">${D(1,'pane','<div class="wt">🐶 Watchdog story</div><span style="font-size:13px">Latency on <b>risk-api</b> ↑ 4× since 14:30 · affects orders-api</span>')}${D(1.2,'pane','<div class="wt">🔖 Saved views</div><span class="tag">orders-errors-prod</span><span class="tag">payment-declines</span><span class="tag">slow-validations</span>')}</div>
+${D(1.5,'pane','<div class="wt">📓 Notebook · Incident 2026-12-16</div><span style="font-size:13px">Timeline · graphs · log queries · trace links · action items</span>')}`)}
+];
+// ===== player engine =====
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const stage=$('stage'),cbody=$('cbody'),uiEl=$('ui'),termsEl=$('terms'),svg=$('links'),capEl=$('cap'),prog=$('prog');
+let cur=0,playing=!reduce,speed=1,elapsed=0,last=performance.now(),linkTimers=[];
+const durOf=s=>s.terms?Math.max(16,s.items.length*4.2+4):Math.max(13,s.cap.length*.075+6);
+function hlCode(src){if(src==='')return ' ';const re=/("(?:[^"\\]|\\.)*")|(\/\/.*$|^\s*#.*$|<!--.*-->)/g;let out='',lastI=0,m;
+ const other=s=>esc(s).replace(/\b(public|void|final|import|static|new|return|try|catch|finally|resource|private|class|var|true|false)\b/g,'<span class="k1">$1</span>').replace(/(@[A-Za-z_][\w.]*)/g,'<span class="k3">$1</span>').replace(/(\{\{[^}]*\}\})/g,'<span class="k4">$1</span>');
+ while((m=re.exec(src))){out+=other(src.slice(lastI,m.index));out+=m[1]?'<span class="k2">'+esc(m[1])+'</span>':'<span class="cm">'+esc(m[2])+'</span>';lastI=re.lastIndex}return out+other(src.slice(lastI))}
+const chapsEl=$('chaps'),dotsEl=$('dots');
+chapsEl.innerHTML=CH.map((c,i)=>'<button type="button">'+(i+1)+' · '+c+'</button>').join('');
+chapsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=[...chapsEl.children].indexOf(b);go(STEPS.findIndex(s=>s.ch===i))});
+dotsEl.innerHTML=STEPS.map((s,i)=>'<i title="Step '+(i+1)+'"></i>').join('');
+dotsEl.addEventListener('click',e=>{const i=[...dotsEl.children].indexOf(e.target);if(i>=0)go(i)});
+function render(){const s=STEPS[cur];linkTimers.forEach(clearTimeout);linkTimers=[];svg.innerHTML='';
+ $('chip').textContent=(s.ch+1)+' · '+CH[s.ch];$('stepn').textContent='Step '+(cur+1)+' of '+STEPS.length+(s.terms?' · key terms':'');
+ capEl.textContent=s.terms?'Key terms for this chapter: read them first, then watch them in action.':s.cap;capEl.classList.remove('fresh');void capEl.offsetWidth;capEl.classList.add('fresh');
+ [...chapsEl.children].forEach((b,i)=>b.className=i===s.ch?'on':'');[...dotsEl.children].forEach((d,i)=>d.className=i===cur?'on':i<cur?'done':'');
+ if(s.terms){uiEl.innerHTML='';cbody.innerHTML='';termsEl.hidden=false;termsEl.innerHTML='<div><h3><small>Chapter '+(s.ch+1)+' · '+CH[s.ch]+'</small>Key terms before we start</h3></div><p class="why">'+esc(s.why)+'</p><div class="tgrid">'+s.items.map((t,i)=>'<div class="term" style="--d:'+(.3+i*.45)+'s"><b><i>'+t[0]+'</i>'+esc(t[1])+'</b><span>'+esc(t[2])+'</span><em>Think of it as: '+esc(t[3])+'</em></div>').join('')+'</div>';return}
+ termsEl.hidden=true;termsEl.innerHTML='';
+ $('cfile').textContent=s.file;$('clang').textContent=s.lang;
+ const linkLines={};(s.links||[]).forEach((l,i)=>{linkLines[l[0]]=(linkLines[l[0]]||[]).concat(i+1)});
+ cbody.innerHTML=s.code.map((ln,i)=>'<span class="ln'+((s.hl||[]).includes(i)?' hl':'')+'" data-n="'+(i+1)+'" data-l="'+i+'" style="--d:'+(i*.07)+'s">'+hlCode(ln)+(linkLines[i]?linkLines[i].map(n=>'<span class="badge">'+n+'</span>').join(''):'')+'</span>').join('');
+ cbody.scrollTop=0;uiEl.innerHTML=s.ui();
+ (s.links||[]).forEach((l,i)=>{const t=uiEl.querySelector('[data-k="'+l[1]+'"]');if(t){const b=document.createElement('span');b.className='badge';b.textContent=i+1;b.style.cssText='position:absolute;transform:translate(-50%,-50%);z-index:4;pointer-events:none';b.dataset.for=l[1];uiEl.appendChild(b)}});
+ placeBadges();
+ const base=Math.max(.8,s.code.length*.07+.4);
+ (s.links||[]).forEach((l,i)=>{linkTimers.push(setTimeout(()=>drawLink(l,i),(reduce?0:(base+1.2+i*.9)*1000)/speed))});}
+function placeBadges(){uiEl.querySelectorAll('.badge[data-for]').forEach(b=>{const t=uiEl.querySelector('[data-k="'+b.dataset.for+'"]');if(!t)return;const r=t.getBoundingClientRect(),u=uiEl.getBoundingClientRect();b.style.left=(r.left-u.left+4)+'px';b.style.top=(r.top-u.top+2)+'px'})}
+function drawLink(l,i){const a=cbody.querySelector('[data-l="'+l[0]+'"]'),t=uiEl.querySelector('[data-k="'+l[1]+'"]');if(!a||!t)return;const S=stage.getBoundingClientRect(),cb=cbody.getBoundingClientRect(),ar=a.getBoundingClientRect(),tr=t.getBoundingClientRect();
+ if(ar.bottom<cb.top||ar.top>cb.bottom)return;
+ const x1=Math.min(ar.right,cb.right)-S.left-4,y1=ar.top+ar.height/2-S.top;const x2=tr.left-S.left,y2=tr.top+Math.min(tr.height/2,14)-S.top;const mx=(x1+x2)/2;
+ const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M'+x1+' '+y1+' C'+mx+' '+y1+' '+mx+' '+y2+' '+(x2-4)+' '+y2);svg.appendChild(p);
+ [[x1,y1],[x2-3,y2]].forEach(([x,y])=>{const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',4);svg.appendChild(c)});
+ t.classList.add('ping');}
+function redrawLinks(){const s=STEPS[cur];if(s.terms)return;svg.innerHTML='';placeBadges();(s.links||[]).forEach((l,i)=>{const t=uiEl.querySelector('[data-k="'+l[1]+'"]');if(t&&t.classList.contains('ping'))drawLink(l,i)})}
+new ResizeObserver(()=>redrawLinks()).observe(stage);cbody.addEventListener('scroll',redrawLinks);
+setInterval(()=>{if(!STEPS[cur].terms)placeBadges()},700);
+function go(i){cur=Math.max(0,Math.min(STEPS.length-1,i));elapsed=0;render()}
+function setPlay(v){playing=v;$('play').textContent=playing?'Pause':(cur===STEPS.length-1&&elapsed>=durOf(STEPS[cur])?'Replay':'Play')}
+$('play').onclick=()=>{if(!playing&&cur===STEPS.length-1&&elapsed>=durOf(STEPS[cur]))go(0);setPlay(!playing)};
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);$('restart').onclick=()=>{go(0);setPlay(true)};
+$('speed').onclick=()=>{speed=speed===1?1.5:speed===1.5?.75:1;$('speed').textContent=speed+'×';stage.style.setProperty('--sp',speed)};
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click()}});
+function tick(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(playing){elapsed+=dt*speed;const d=durOf(STEPS[cur]);if(elapsed>=d){if(cur<STEPS.length-1)go(cur+1);else{elapsed=d;setPlay(false)}}}prog.style.width=Math.min(100,elapsed/durOf(STEPS[cur])*100)+'%';requestAnimationFrame(tick)}
+render();setPlay(playing);requestAnimationFrame(tick);
+window.__dbg={go:i=>{go(i);setPlay(false)},n:()=>STEPS.length};
+}
+</script>
+</body></html>
